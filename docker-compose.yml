@@ -1,0 +1,17 @@
+networks:
+  proxy-net:
+    external: true
+
+services:
+  jukebox:
+    build: .
+    container_name: jukebox
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "4928:4928"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - proxy-net
