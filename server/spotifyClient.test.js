@@ -184,6 +184,40 @@ describe("SpotifyClient", () => {
     expect(all.items[0].id).toBe("p52");
     expect(all.items[1].id).toBe("p10");
   });
+
+  it("queues a track on the target device and rejects non-track URIs", async () => {
+    const fetchImpl = vi.fn(async (url) => {
+      if (String(url).includes("/me/player/devices")) {
+        return response({ devices: [{ id: "pi-device", name: "raspotify (lofthub)" }] });
+      }
+      return response(null, 204);
+    });
+    const client = new SpotifyClient({
+      config: config(),
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000
+      }),
+      fetchImpl
+    });
+
+    await client.addToQueue("spotify:track:abc123");
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringContaining("/me/player/queue?uri=spotify%3Atrack%3Aabc123&device_id=pi-device"),
+      expect.objectContaining({ method: "POST" })
+    );
+
+    const callsBefore = fetchImpl.mock.calls.length;
+    expect(() => client.addToQueue("spotify:playlist:123")).toThrow(SpotifyError);
+    try {
+      client.addToQueue("spotify:playlist:123");
+    } catch (error) {
+      expect(error.status).toBe(400);
+    }
+    expect(fetchImpl.mock.calls.length).toBe(callsBefore);
+  });
 });
 
 function config() {

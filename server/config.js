@@ -37,6 +37,15 @@ export const config = {
   },
   virtualKeyboard: {
     enabled: process.env.VIRTUAL_KEYBOARD_ENABLED !== "0"
+  },
+  guest: {
+    enabled: process.env.GUEST_ENABLED !== "0",
+    baseUrl: (process.env.GUEST_BASE_URL || "").trim().replace(/\/+$/, ""),
+    rateLimitMax: Math.max(1, Number(process.env.GUEST_RATE_LIMIT_MAX || 3)),
+    rateLimitWindowMs: Math.max(
+      10_000,
+      Number(process.env.GUEST_RATE_LIMIT_WINDOW_MS || 600_000)
+    )
   }
 };
 

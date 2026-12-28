@@ -478,6 +478,15 @@ export class SpotifyClient {
     });
   }
 
+  addToQueue(uri) {
+    if (!/^spotify:track:[A-Za-z0-9]+$/.test(String(uri || ""))) {
+      throw new SpotifyError("Only Spotify tracks can be queued.", { status: 400 });
+    }
+    return this.playerRequest(`/me/player/queue?uri=${encodeURIComponent(uri)}`, {
+      method: "POST"
+    });
+  }
+
   recordPlaylistUri(uri, playedAtMs = Date.now()) {
     const id = extractPlaylistId(uri);
     if (!id) return;
@@ -554,7 +563,7 @@ export class SpotifyClient {
     return { items: sorted, total: sorted.length };
   }
 
-  search(query, type = "track,album,playlist,artist", limit = 12) {
+  search(query, type = "track,album,playlist,artist", limit = 10) {
     const params = new URLSearchParams({ q: query, type, limit: String(limit) });
     return this.request(`/search?${params}`);
   }

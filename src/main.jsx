@@ -15,6 +15,7 @@ import {
   Pause,
   Play,
   Plus,
+  QrCode,
   Repeat,
   Repeat1,
   Search,
@@ -32,6 +33,11 @@ import {
   VirtualKeyboard
 } from "./virtualKeyboard.jsx";
 import { readDemoMode } from "./demoMode.js";
+import { GuestApp } from "./guestApp.jsx";
+
+export function isGuestPath(pathname = window.location.pathname) {
+  return pathname === "/guest" || pathname.startsWith("/guest/");
+}
 
 const REFRESH_PLAYING_MS = 5000;
 const REFRESH_IDLE_MS = 10000;
@@ -62,8 +68,11 @@ export function App() {
   const [detailStack, setDetailStack] = useState([]);
   const [detailReturnView, setDetailReturnView] = useState("library");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [guestQrOpen, setGuestQrOpen] = useState(false);
+  const [queueRefreshTick, setQueueRefreshTick] = useState(0);
   const [loading, setLoading] = useState(false);
   const { error, showError, clearError } = useErrorToast();
+  const { notice: guestNotice, showNotice: showGuestNotice, clearNotice: clearGuestNotice } = useGuestNotice();
   const [lastInteraction, setLastInteraction] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
   const playerRefreshId = useRef(0);
@@ -141,7 +150,18 @@ export function App() {
 
   useEffect(() => {
     if (isDemo) {
-      setConfig({ configured: true, authenticated: true, deviceName: "Demo Pi", deviceHint: { enabled: true, intervalMs: 300000 } });
+      setConfig({
+        configured: true,
+        authenticated: true,
+        deviceName: "Demo Pi",
+        deviceHint: { enabled: true, intervalMs: 300000 },
+        guest: {
+          enabled: true,
+          url: "http://192.168.0.174:4928/guest",
+          rateLimitMax: 3,
+          rateLimitWindowMs: 600000
+        }
+      });
       setHome(demoHome());
       setPlayer(demoMode === "now" ? demoPlayer() : null);
       setView(demoMode === "now" ? "now" : "library");
@@ -247,6 +267,21 @@ export function App() {
       }
     });
     source.addEventListener("player-command", () => refreshFromSpotify([400, 1200]));
+    source.addEventListener("guest-queue", (event) => {
+      let payload = null;
+      try {
+        payload = JSON.parse(event.data)?.payload || null;
+      } catch (_error) {
+        payload = null;
+      }
+      const who = payload?.requestedBy || "Guest";
+      const trackName = payload?.trackName || "";
+      showGuestNotice(
+        trackName ? `${who} queued ${trackName}` : `${who} added a song to the queue`
+      );
+      setQueueRefreshTick((tick) => tick + 1);
+      refreshFromSpotify([500, 1800]);
+    });
     source.addEventListener("auth", () => {
       api("/api/config").then(setConfig).catch(() => {});
       refreshFromSpotify();
@@ -256,7 +291,7 @@ export function App() {
       cancelScheduledRefreshes();
       source.close();
     };
-  }, [cancelScheduledRefreshes, isDemo, schedulePlayerRefresh]);
+  }, [cancelScheduledRefreshes, isDemo, schedulePlayerRefresh, showGuestNotice]);
 
   useEffect(() => {
     if (view === "library") loadHome();
@@ -287,6 +322,17 @@ export function App() {
   useScrollGestures();
 
   const interact = useCallback(() => setLastInteraction(Date.now()), []);
+
+  const openGuestQr = useCallback(() => {
+    interact();
+    setSearchOpen(false);
+    setGuestQrOpen(true);
+  }, [interact]);
+
+  const closeGuestQr = useCallback(() => {
+    interact();
+    setGuestQrOpen(false);
+  }, [interact]);
 
   const lastInteractMove = useRef(0);
   const interactOnMove = useCallback(() => {
@@ -506,8 +552,10 @@ export function App() {
     view === "now" &&
     hasPlayback &&
     isPlaying &&
+    !guestQrOpen &&
     idleFor > NOW_FOCUS_TIMEOUT_MS;
   const deviceName = config?.deviceName || player?.device?.name || "Spotify";
+  const guestEnabled = Boolean(config?.guest?.enabled);
   const pageTransition = usePageTransition(view);
 
   if (blackedOut) {
@@ -535,8 +583,11 @@ export function App() {
           hasPlayback={hasPlayback}
           searchActive={Boolean(searchResults)}
           searchOpen={searchOpen}
+          guestEnabled={guestEnabled}
+          guestQrOpen={guestQrOpen}
           onHome={goHome}
           onSearch={openSearch}
+          onOpenGuestQr={openGuestQr}
           onNow={openNowPlaying}
         />
       ) : null}
@@ -551,9 +602,21 @@ export function App() {
         />
       ) : null}
 
+      {guestQrOpen && guestEnabled ? (
+        <GuestQrOverlay
+          url={config?.guest?.url || ""}
+          deviceName={deviceName}
+          onClose={closeGuestQr}
+        />
+      ) : null}
+
       {!config?.configured ? <SetupPanel envFile={config?.envFile} /> : null}
       {config?.configured && !config?.authenticated ? <LoginPanel /> : null}
-      {error ? <Toast message={error} onDismiss={clearError} /> : null}
+      {error ? (
+        <Toast message={error} onDismiss={clearError} />
+      ) : guestNotice ? (
+        <NoticeToast message={guestNotice} onDismiss={clearGuestNotice} />
+      ) : null}
       {loading ? <Loader2 className="spinner" size={20} /> : null}
 
       <div className="pageStack">
@@ -570,6 +633,10 @@ export function App() {
               deviceName={deviceName}
               deviceHintEnabled={config?.deviceHint?.enabled !== false}
               deviceHintIntervalMs={config?.deviceHint?.intervalMs ?? 300000}
+              guestEnabled={guestEnabled}
+              guestQrOpen={guestQrOpen}
+              queueRefreshTick={queueRefreshTick}
+              onOpenGuestQr={openGuestQr}
               onCommand={command}
               onPlayTrack={playTrack}
               onToggleSaved={toggleSaved}
@@ -678,6 +745,71 @@ function Toast({ message, onDismiss }) {
   );
 }
 
+function NoticeToast({ message, onDismiss }) {
+  return (
+    <div className="toast toast--notice" role="status" aria-live="polite">
+      <span>{message}</span>
+      <button type="button" className="toastDismiss" onClick={onDismiss} aria-label="Dismiss">
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+function useGuestNotice() {
+  const [notice, setNotice] = useState("");
+  const dismissTimer = useRef(null);
+
+  const clearNotice = useCallback(() => {
+    clearTimeout(dismissTimer.current);
+    setNotice("");
+  }, []);
+
+  const showNotice = useCallback((message) => {
+    if (!message) return;
+    setNotice(message);
+    clearTimeout(dismissTimer.current);
+    dismissTimer.current = setTimeout(() => setNotice(""), 4500);
+  }, []);
+
+  useEffect(() => () => clearTimeout(dismissTimer.current), []);
+
+  return { notice, showNotice, clearNotice };
+}
+
+function GuestQrOverlay({ url, deviceName, onClose }) {
+  return (
+    <div className="guestQrOverlay" role="dialog" aria-modal="true" aria-label="Add to Queue">
+      <button
+        type="button"
+        className="guestQrBackdrop"
+        aria-label="Close Guest Queue"
+        onClick={onClose}
+      />
+      <div className="guestQrCard">
+        <button
+          type="button"
+          className="guestQrClose"
+          aria-label="Close"
+          title="Close"
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+        <p className="guestQrEyebrow">Guest Queue</p>
+        <h2>Add to Queue</h2>
+        <p className="guestQrCopy">
+          Scan on home Wi-Fi to add songs to {deviceName}
+        </p>
+        <div className="guestQrFrame">
+          <img src="/api/guest/qr.svg" alt="QR code to open Guest Queue" />
+        </div>
+        {url ? <code className="guestQrUrl">{url}</code> : null}
+      </div>
+    </div>
+  );
+}
+
 function useErrorToast() {
   const [error, setError] = useState("");
   const dismissTimer = useRef(null);
@@ -737,7 +869,17 @@ function pageTransitionName(from, to) {
   return "fade";
 }
 
-function SideControls({ hasPlayback, searchActive, searchOpen, onHome, onSearch, onNow }) {
+function SideControls({
+  hasPlayback,
+  searchActive,
+  searchOpen,
+  guestEnabled,
+  guestQrOpen,
+  onHome,
+  onSearch,
+  onOpenGuestQr,
+  onNow
+}) {
   return (
     <nav className="sideRail" aria-label="Library controls">
       <button
@@ -756,6 +898,17 @@ function SideControls({ hasPlayback, searchActive, searchOpen, onHome, onSearch,
       >
         <Search size={18} />
       </button>
+      {guestEnabled ? (
+        <button
+          type="button"
+          className={`railButton guestRailButton ${guestQrOpen ? "is-open" : ""}`}
+          onClick={onOpenGuestQr}
+          title="Guest Queue"
+          aria-label="Guest Queue"
+        >
+          <QrCode size={18} />
+        </button>
+      ) : null}
       {hasPlayback ? (
         <button className="railButton nowRailButton" onClick={onNow} title="Now Playing">
           <Disc3 size={18} />
@@ -927,6 +1080,11 @@ function QueueOverlay({ open, items, onClose, onPlayTrack }) {
                 <div className="queueMeta">
                   <strong>{track.name}</strong>
                   <small>{artists(track)}</small>
+                  {track.requestedBy ? (
+                    <span className="queueRequester">
+                      Requested by {track.requestedBy}
+                    </span>
+                  ) : null}
                 </div>
               </button>
             );
@@ -961,6 +1119,10 @@ function NowPlaying({
   deviceName,
   deviceHintEnabled,
   deviceHintIntervalMs,
+  guestEnabled,
+  guestQrOpen,
+  queueRefreshTick,
+  onOpenGuestQr,
   onCommand,
   onPlayTrack,
   onToggleSaved,
@@ -980,7 +1142,7 @@ function NowPlaying({
   const lastCommittedVolume = useRef(remoteVolume);
   const isDraggingVolumeRef = useRef(false);
   const latestVolumeRef = useRef(remoteVolume);
-  const focusActive = Boolean(focused && !queueOpen);
+  const focusActive = Boolean(focused && !queueOpen && !guestQrOpen);
   const [deviceHintVisible, setDeviceHintVisible] = useState(false);
 
   useEffect(() => {
@@ -1045,6 +1207,10 @@ function NowPlaying({
   useEffect(() => {
     if (queueOpen) refreshQueue();
   }, [queueOpen, refreshQueue]);
+
+  useEffect(() => {
+    if (queueRefreshTick > 0) refreshQueue();
+  }, [queueRefreshTick, refreshQueue]);
 
   const playQueueTrack = useCallback((track) => {
     if (!track?.uri) return;
@@ -1136,16 +1302,29 @@ function NowPlaying({
           <p>Playing from {contextLabel.type}</p>
           <strong title={contextLabel.name}>{contextLabel.name}</strong>
         </div>
-        <button
-          type="button"
-          className={`queueToggle ${queueOpen ? "active" : ""}`}
-          onClick={() => setQueueOpen((open) => !open)}
-          title="Queue"
-          aria-label="Queue"
-          aria-expanded={queueOpen}
-        >
-          <ListOrdered size={18} />
-        </button>
+        <div className="nowHeaderActions">
+          {guestEnabled ? (
+            <button
+              type="button"
+              className={`guestHeaderBtn ${guestQrOpen ? "is-open" : ""}`}
+              onClick={onOpenGuestQr}
+              title="Guest Queue"
+              aria-label="Guest Queue"
+            >
+              <QrCode size={18} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`queueToggle ${queueOpen ? "active" : ""}`}
+            onClick={() => setQueueOpen((open) => !open)}
+            title="Queue"
+            aria-label="Queue"
+            aria-expanded={queueOpen}
+          >
+            <ListOrdered size={18} />
+          </button>
+        </div>
       </div>
 
       <div className="nowHero">
@@ -1166,6 +1345,11 @@ function NowPlaying({
             <small title={item?.album?.name || readableType(item)}>
               {item?.album?.name || readableType(item)}
             </small>
+            {item?.requestedBy ? (
+              <span className="requestedByBadge">
+                Requested by {item.requestedBy}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>
@@ -2140,5 +2324,5 @@ function escapeSvg(value) {
 
 const rootElement = document.getElementById("root");
 if (rootElement) {
-  createRoot(rootElement).render(<App />);
+  createRoot(rootElement).render(isGuestPath() ? <GuestApp /> : <App />);
 }
