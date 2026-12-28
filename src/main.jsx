@@ -45,7 +45,7 @@ const BLACK_TIMEOUT_MS = 600000;
 const INTERACT_MOVE_THROTTLE_MS = 400;
 const HOME_STALE_MS = 120000;
 
-function App() {
+export function App() {
   const demoMode = useMemo(
     () => readDemoMode(window.location.search),
     []
@@ -138,29 +138,6 @@ function App() {
       if (!home) setLoading(false);
     }
   }, [clearError, config?.authenticated, home, isDemo, showError]);
-
-  const openAllPlaylists = useCallback(async () => {
-    interact();
-    setSearchOpen(false);
-    setDetail(null);
-    setDetailStack([]);
-    setView("playlists");
-    if (isDemo) {
-      setAllPlaylists(demoHome().playlists.items);
-      return;
-    }
-    if (!config?.authenticated) return;
-    if (!allPlaylists) setLoading(true);
-    try {
-      const data = await api("/api/browse/playlists");
-      setAllPlaylists(data?.items || []);
-      clearError();
-    } catch (apiError) {
-      showError(apiError.message);
-    } finally {
-      if (!allPlaylists) setLoading(false);
-    }
-  }, [allPlaylists, clearError, config?.authenticated, interact, isDemo, showError]);
 
   useEffect(() => {
     if (isDemo) {
@@ -345,6 +322,29 @@ function App() {
     setDetail(null);
     if (target === "library") loadHome();
   }, [detailReturnView, detailStack, interact, loadHome]);
+
+  const openAllPlaylists = useCallback(async () => {
+    interact();
+    setSearchOpen(false);
+    setDetail(null);
+    setDetailStack([]);
+    setView("playlists");
+    if (isDemo) {
+      setAllPlaylists(demoHome().playlists.items);
+      return;
+    }
+    if (!config?.authenticated) return;
+    if (!allPlaylists) setLoading(true);
+    try {
+      const data = await api("/api/browse/playlists");
+      setAllPlaylists(data?.items || []);
+      clearError();
+    } catch (apiError) {
+      showError(apiError.message);
+    } finally {
+      if (!allPlaylists) setLoading(false);
+    }
+  }, [allPlaylists, clearError, config?.authenticated, interact, isDemo, showError]);
 
   const openNowPlaying = () => {
     interact();
@@ -2139,4 +2139,7 @@ function escapeSvg(value) {
   })[char]);
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+const rootElement = document.getElementById("root");
+if (rootElement) {
+  createRoot(rootElement).render(<App />);
+}
