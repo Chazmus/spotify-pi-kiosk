@@ -130,6 +130,60 @@ describe("SpotifyClient", () => {
       expect.objectContaining({ method: "PUT" })
     );
   });
+
+  it("paginates playlists, sorts by recently played context, caps home at 20, and returns all in browsePlaylists", async () => {
+    const page1 = Array.from({ length: 50 }, (_, idx) => ({
+      id: `p${idx + 1}`,
+      name: `Playlist ${idx + 1}`
+    }));
+    const page2 = [
+      { id: "p51", name: "Playlist 51" },
+      { id: "p52", name: "Playlist 52" }
+    ];
+    const fetchImpl = vi.fn(async (url) => {
+      const target = String(url);
+      if (target.includes("/me/playlists?limit=50&offset=0")) {
+        return response({ items: page1, next: "https://api.spotify.com/v1/me/playlists?offset=50" });
+      }
+      if (target.includes("/me/playlists?limit=50&offset=50")) {
+        return response({ items: page2, next: null });
+      }
+      if (target.includes("/me/player/recently-played?limit=50")) {
+        return response({
+          items: [
+            { played_at: "2026-12-28T07:00:00Z", context: { type: "playlist", uri: "spotify:playlist:p52" } },
+            { played_at: "2026-12-28T06:00:00Z", context: { type: "album", uri: "spotify:album:a1" } },
+            { played_at: "2026-12-28T05:00:00Z", context: { type: "playlist", uri: "spotify:playlist:p10" } }
+          ]
+        });
+      }
+      if (target.includes("/me/top/tracks")) return response({ items: [] });
+      if (target.includes("/me/top/artists")) return response({ items: [] });
+      return response(null, 404);
+    });
+    const client = new SpotifyClient({
+      config: config(),
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000
+      }),
+      fetchImpl
+    });
+
+    const home = await client.browseHome();
+    expect(home.playlists.total).toBe(52);
+    expect(home.playlists.items).toHaveLength(20);
+    expect(home.playlists.items[0].id).toBe("p52");
+    expect(home.playlists.items[1].id).toBe("p10");
+    expect(home.playlists.items[2].id).toBe("p1");
+
+    const all = await client.browsePlaylists();
+    expect(all.total).toBe(52);
+    expect(all.items).toHaveLength(52);
+    expect(all.items[0].id).toBe("p52");
+    expect(all.items[1].id).toBe("p10");
+  });
 });
 
 function config() {

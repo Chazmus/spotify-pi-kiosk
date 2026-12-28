@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createRoot } from "react-dom/client";
 import {
   ChevronLeft,
+  ChevronRight,
   Disc3,
   Heart,
   Home,
@@ -42,6 +43,7 @@ const DEVICE_HINT_VISIBLE_MS = 14000;
 const DIM_TIMEOUT_MS = 120000;
 const BLACK_TIMEOUT_MS = 600000;
 const INTERACT_MOVE_THROTTLE_MS = 400;
+const HOME_STALE_MS = 120000;
 
 function App() {
   const demoMode = useMemo(
@@ -54,9 +56,11 @@ function App() {
   const [view, setView] = useState("library");
   const [query, setQuery] = useState("");
   const [home, setHome] = useState(null);
+  const [allPlaylists, setAllPlaylists] = useState(null);
   const [searchResults, setSearchResults] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailStack, setDetailStack] = useState([]);
+  const [detailReturnView, setDetailReturnView] = useState("library");
   const [searchOpen, setSearchOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const { error, showError, clearError } = useErrorToast();
@@ -65,6 +69,7 @@ function App() {
   const playerRefreshId = useRef(0);
   const refreshTimersRef = useRef([]);
   const lastPlaybackAtRef = useRef(0);
+  const lastHomeLoadRef = useRef(0);
   const wasPlayingRef = useRef(false);
 
   const item = player?.item || null;
@@ -118,18 +123,44 @@ function App() {
     });
   }, [cancelScheduledRefreshes, isDemo, refreshPlayer]);
 
-  const loadHome = useCallback(async () => {
-    if (home || !config?.authenticated || isDemo) return;
-    setLoading(true);
+  const loadHome = useCallback(async ({ force = false } = {}) => {
+    if (!config?.authenticated || isDemo) return;
+    if (home && !force && Date.now() - lastHomeLoadRef.current < HOME_STALE_MS) return;
+    if (!home) setLoading(true);
     try {
-      setHome(await api("/api/browse/home"));
+      const nextHome = await api("/api/browse/home");
+      setHome(nextHome);
+      lastHomeLoadRef.current = Date.now();
+      clearError();
+    } catch (apiError) {
+      if (!home) showError(apiError.message);
+    } finally {
+      if (!home) setLoading(false);
+    }
+  }, [clearError, config?.authenticated, home, isDemo, showError]);
+
+  const openAllPlaylists = useCallback(async () => {
+    interact();
+    setSearchOpen(false);
+    setDetail(null);
+    setDetailStack([]);
+    setView("playlists");
+    if (isDemo) {
+      setAllPlaylists(demoHome().playlists.items);
+      return;
+    }
+    if (!config?.authenticated) return;
+    if (!allPlaylists) setLoading(true);
+    try {
+      const data = await api("/api/browse/playlists");
+      setAllPlaylists(data?.items || []);
       clearError();
     } catch (apiError) {
       showError(apiError.message);
     } finally {
-      setLoading(false);
+      if (!allPlaylists) setLoading(false);
     }
-  }, [clearError, config?.authenticated, home, isDemo, showError]);
+  }, [allPlaylists, clearError, config?.authenticated, interact, isDemo, showError]);
 
   useEffect(() => {
     if (isDemo) {
@@ -294,6 +325,7 @@ function App() {
     setSearchOpen(false);
     setDetail(null);
     setDetailStack([]);
+    setDetailReturnView("library");
     setSearchResults(null);
     setQuery("");
     loadHome();
@@ -308,9 +340,11 @@ function App() {
       setDetail(previous);
       return;
     }
-    setView("library");
+    const target = detailReturnView || "library";
+    setView(target);
     setDetail(null);
-  }, [detailStack, interact]);
+    if (target === "library") loadHome();
+  }, [detailReturnView, detailStack, interact, loadHome]);
 
   const openNowPlaying = () => {
     interact();
@@ -358,6 +392,7 @@ function App() {
         setDetailStack((stack) => [...stack, detail]);
       } else if (!options.push) {
         setDetailStack([]);
+        setDetailReturnView(options.returnView || "library");
       }
       setDetail({ kind, data });
       setView("detail");
@@ -381,7 +416,10 @@ function App() {
 
     const snapshot = player;
     setPlayer((current) => applyPlayerOptimistic(current, url, body));
-    if (shouldOpenNowPlaying(url)) setView("now");
+    if (shouldOpenNowPlaying(url)) {
+      lastHomeLoadRef.current = 0;
+      setView("now");
+    }
 
     try {
       await api(url, {
@@ -411,6 +449,7 @@ function App() {
     setPlayer((current) =>
       current ? { ...current, item: track, is_playing: true } : current
     );
+    lastHomeLoadRef.current = 0;
     setView("now");
     try {
       await api("/api/player/play", {
@@ -459,8 +498,8 @@ function App() {
   };
 
   const sections = useMemo(
-    () => buildSections(home, searchResults),
-    [home, searchResults]
+    () => buildSections(home, searchResults, { onOpenAllPlaylists: openAllPlaylists }),
+    [home, openAllPlaylists, searchResults]
   );
   const showSideControls = view !== "now" || !hasPlayback;
   const nowFocusMode =
@@ -547,6 +586,18 @@ function App() {
               authenticated={Boolean(config?.authenticated)}
               onPlay={command}
               onDetail={openDetail}
+            />
+          </PageLayer>
+        ) : null}
+
+        {view === "playlists" ? (
+          <PageLayer transition={pageTransition}>
+            <AllPlaylistsView
+              items={allPlaylists || home?.playlists?.items || []}
+              loading={loading && !allPlaylists}
+              onBack={goHome}
+              onPlay={command}
+              onDetail={(kind, id) => openDetail(kind, id, { returnView: "playlists" })}
             />
           </PageLayer>
         ) : null}
@@ -679,6 +730,8 @@ function usePageTransition(view) {
 function pageTransitionName(from, to) {
   if (to === "detail") return "from-right";
   if (from === "detail") return "from-left";
+  if (from === "library" && to === "playlists") return "from-right";
+  if (from === "playlists" && to === "library") return "from-left";
   if (to === "now") return "from-bottom";
   if (from === "now") return "from-top";
   return "fade";
@@ -1280,11 +1333,59 @@ function EmptyState({ searchActive }) {
   );
 }
 
+function AllPlaylistsView({ items, loading, onBack, onPlay, onDetail }) {
+  return (
+    <section className="playlistsView">
+      <div className="playlistsScroll">
+        <div className="playlistsHeader">
+          <button type="button" className="backButton" onClick={onBack} title="Back" aria-label="Back">
+            <ChevronLeft size={20} />
+          </button>
+          <div>
+            <h1>Your Playlists</h1>
+            <p>
+              {loading
+                ? "Loading playlists…"
+                : `${items.length} playlists · sorted by recently played`}
+            </p>
+          </div>
+        </div>
+        <div className="playlistsGrid">
+          {items.map((item, index) => (
+            <MediaTile
+              key={`all-playlist-${item.id || item.uri || index}`}
+              item={item}
+              onPlay={onPlay}
+              onDetail={onDetail}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function MediaSection({ section, onPlay, onDetail }) {
   const isWide = section.layout === "wide";
   return (
     <div className={`section ${isWide ? "wideSection" : ""}`}>
-      <div className="sectionHeader"><h2>{section.title}</h2></div>
+      <div className="sectionHeader">
+        {section.onHeaderClick ? (
+          <button
+            type="button"
+            className="sectionHeaderBtn"
+            onClick={section.onHeaderClick}
+          >
+            <h2>{section.title}</h2>
+            <span className="sectionSeeAll">
+              {section.total ? `All ${section.total}` : "See all"}
+              <ChevronRight size={14} strokeWidth={2} />
+            </span>
+          </button>
+        ) : (
+          <h2>{section.title}</h2>
+        )}
+      </div>
       <div className={`rail ${isWide ? "wideRail" : ""}`} data-scroll="x">
         {section.items.map((item, index) => (
           <MediaTile
@@ -1465,7 +1566,7 @@ function MediaTile({ item, compact, onPlay, onDetail }) {
   );
 }
 
-function buildSections(home, searchResults) {
+function buildSections(home, searchResults, { onOpenAllPlaylists } = {}) {
   const sections = [];
   if (searchResults) {
     addSection(sections, "Tracks", searchResults.tracks?.items);
@@ -1474,7 +1575,10 @@ function buildSections(home, searchResults) {
     addSection(sections, "Playlists", searchResults.playlists?.items?.filter(Boolean));
     return sections;
   }
-  addSection(sections, "Your Playlists", home?.playlists?.items);
+  addSection(sections, "Your Playlists", home?.playlists?.items, {
+    onHeaderClick: onOpenAllPlaylists,
+    total: home?.playlists?.total
+  });
   addSection(sections, "Recently Played", home?.recent?.items);
   addSection(sections, "Top Tracks", home?.topTracks?.items);
   addSection(sections, "Top Artists", home?.topArtists?.items);

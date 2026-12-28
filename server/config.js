@@ -20,6 +20,8 @@ export const config = {
     market: process.env.SPOTIFY_MARKET || "US",
     deviceCachePath:
       process.env.SPOTIFY_DEVICE_CACHE_PATH || "./data/device-cache.json",
+    playlistRecencyPath:
+      process.env.PLAYLIST_RECENCY_PATH || "./data/playlist-recency.json",
     connectTokenPath:
       process.env.SPOTIFY_CONNECT_TOKEN_PATH ||
       process.env.RASPOTIFY_TOKEN_ENV_PATH ||

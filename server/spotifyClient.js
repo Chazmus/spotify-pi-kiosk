@@ -8,6 +8,11 @@ import {
 } from "./contextLabel.js";
 import { formatDeviceList, pickDevice } from "./deviceMatch.js";
 import { syncConnectAccessToken } from "./connectTokenSync.js";
+import {
+  PlaylistRecencyStore,
+  extractPlaylistId,
+  sortPlaylists
+} from "./playlistRecency.js";
 
 const SPOTIFY_API = "https://api.spotify.com/v1";
 const SPOTIFY_ACCOUNTS = "https://accounts.spotify.com/api/token";
@@ -43,6 +48,8 @@ export class SpotifyClient {
     this.contextLabelCache = new Map();
     this.artistImageCache = new Map();
     this.trackSavedCache = new Map();
+    this.playlistRecency = new PlaylistRecencyStore(config.playlistRecencyPath || "");
+    this.playlistsCache = { items: null, fetchedAt: 0 };
   }
 
   get configured() {
@@ -160,6 +167,9 @@ export class SpotifyClient {
         deviceId = nextId;
         state = await this.requestPlayerState(deviceId);
       }
+    }
+    if (state?.context?.type === "playlist" && state?.context?.uri) {
+      this.recordPlaylistUri(state.context.uri);
     }
     const labeled = await this.withContextLabel(state);
     const withArt = await this.withArtistImages(labeled);
@@ -425,6 +435,9 @@ export class SpotifyClient {
       method: "PUT",
       body: JSON.stringify(payload)
     });
+    if (contextUri) {
+      this.recordPlaylistUri(contextUri);
+    }
     return device;
   }
 
@@ -465,14 +478,80 @@ export class SpotifyClient {
     });
   }
 
+  recordPlaylistUri(uri, playedAtMs = Date.now()) {
+    const id = extractPlaylistId(uri);
+    if (!id) return;
+    this.playlistRecency.record(id, playedAtMs).catch(() => {});
+  }
+
+  async recordRecentContexts(recent) {
+    const entries = (recent?.items || []).map((row) => ({
+      id: extractPlaylistId(row?.context?.uri),
+      playedAtMs: Date.parse(row?.played_at || "")
+    }));
+    if (!entries.length) return;
+    try {
+      await this.playlistRecency.recordMany(entries);
+    } catch (_error) {
+      // Ignore persistence errors so home browsing still succeeds.
+    }
+  }
+
+  async getAllPlaylists({ forceRefresh = false } = {}) {
+    if (
+      !forceRefresh &&
+      this.playlistsCache.items &&
+      Date.now() - this.playlistsCache.fetchedAt < 60_000
+    ) {
+      return this.playlistsCache.items;
+    }
+    const collected = [];
+    const limit = 50;
+    const maxPages = 10;
+    for (let page = 0; page < maxPages; page += 1) {
+      const offset = page * limit;
+      const data = await this.request(`/me/playlists?limit=${limit}&offset=${offset}`);
+      const items = (data?.items || []).filter(Boolean);
+      collected.push(...items);
+      if (!data?.next || items.length < limit) break;
+    }
+    const deduped = dedupeById(collected);
+    this.playlistsCache = { items: deduped, fetchedAt: Date.now() };
+    return deduped;
+  }
+
   async browseHome() {
-    const [playlists, recent, topTracks, topArtists] = await Promise.all([
-      this.request("/me/playlists?limit=20"),
-      this.request("/me/player/recently-played?limit=12"),
+    const [allPlaylists, recent, topTracks, topArtists] = await Promise.all([
+      this.getAllPlaylists({ forceRefresh: true }),
+      this.request("/me/player/recently-played?limit=50"),
       this.request("/me/top/tracks?limit=12&time_range=medium_term"),
       this.request("/me/top/artists?limit=12&time_range=medium_term")
     ]);
-    return { playlists, recent, topTracks, topArtists };
+    await this.recordRecentContexts(recent);
+    const recency = await this.playlistRecency.read();
+    const sorted = sortPlaylists(allPlaylists, recency);
+    return {
+      playlists: { items: sorted.slice(0, 20), total: sorted.length },
+      recent: recent ? { ...recent, items: (recent.items || []).slice(0, 12) } : recent,
+      topTracks,
+      topArtists
+    };
+  }
+
+  async browsePlaylists() {
+    const allPlaylists = await this.getAllPlaylists();
+    let recency = await this.playlistRecency.read();
+    if (!Object.keys(recency).length) {
+      try {
+        const recent = await this.request("/me/player/recently-played?limit=50");
+        await this.recordRecentContexts(recent);
+        recency = await this.playlistRecency.read();
+      } catch (_error) {
+        // Proceed with current order if seeding fails.
+      }
+    }
+    const sorted = sortPlaylists(allPlaylists, recency);
+    return { items: sorted, total: sorted.length };
   }
 
   search(query, type = "track,album,playlist,artist", limit = 12) {
