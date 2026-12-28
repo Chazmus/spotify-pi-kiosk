@@ -1819,7 +1819,136 @@ input[type="range"]::-webkit-slider-runnable-track {
 .primaryAction:hover, .loginLink:hover { opacity: 0.88; }
 .primaryAction:active { transform: scale(0.97); }
 
-.trackList { display: grid; gap: 3px; margin-top: 12px; }
+.trackList {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.trackItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+}
+
+.trackRowMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 130ms ease;
+}
+
+.trackRowMain:hover,
+.trackRowMain:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.trackArt {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #1e1e1e, #111);
+  flex-shrink: 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.trackIndex {
+  width: 24px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.34);
+}
+
+.trackMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trackMeta strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackMeta small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.42);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackDuration {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.36);
+}
+
+.trackQueueBtn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.62);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.trackQueueBtn:hover,
+.trackQueueBtn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.trackQueueBtn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.trackQueueBtn.is-queued {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.trackQueueBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.detailEmpty {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.42);
+}
 
 .trackRow {
   display: grid;

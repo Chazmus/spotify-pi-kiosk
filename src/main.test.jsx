@@ -50,6 +50,20 @@ describe("App smoke test", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: "Add to Queue" })).not.toBeInTheDocument();
   });
+
+  it("opens a playlist detail view, lists tracks, and queues a track", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Chill Vibes/i }));
+
+    expect(await screen.findByText("Wave")).toBeInTheDocument();
+    expect(screen.getByText("Dindi")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Queue Wave" }));
+
+    expect(await screen.findByRole("button", { name: "Queued Wave" })).toBeInTheDocument();
+    expect(screen.getByText("Queued Wave")).toBeInTheDocument();
+  });
 });
 
 describe("GuestApp smoke test", () => {

@@ -568,8 +568,44 @@ export class SpotifyClient {
     return this.request(`/search?${params}`);
   }
 
-  playlist(id) {
-    return this.request(`/playlists/${encodeURIComponent(id)}`);
+  async playlist(id) {
+    const encodedId = encodeURIComponent(id);
+    const data = await this.request(`/playlists/${encodedId}`);
+    const paging = data?.items || data?.tracks || null;
+    if (!paging) return data;
+
+    const rows = [...(paging.items || [])];
+    const limit = 100;
+    const maxPages = 5;
+    let nextUrl = paging.next || null;
+    for (let page = 1; page < maxPages && nextUrl; page += 1) {
+      try {
+        const nextPage = await this.request(
+          `/playlists/${encodedId}/items?offset=${rows.length}&limit=${limit}`
+        );
+        const pageItems = nextPage?.items || [];
+        rows.push(...pageItems);
+        nextUrl = nextPage?.next && pageItems.length > 0 ? nextPage.next : null;
+      } catch (_error) {
+        break;
+      }
+    }
+
+    const normalizedRows = rows
+      .map((row) => {
+        const track = row?.item || (row?.track?.uri ? row.track : null);
+        if (!track) return null;
+        return { ...row, track };
+      })
+      .filter(Boolean);
+
+    return {
+      ...data,
+      tracks: {
+        ...paging,
+        items: normalizedRows
+      }
+    };
   }
 
   album(id) {

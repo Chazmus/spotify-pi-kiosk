@@ -109,6 +109,34 @@ app.get("/api/player/queue", route(async () => {
   }
 }));
 
+app.post("/api/player/queue", async (req, res, next) => {
+  try {
+    const parsed = parseTrackUri(req.body?.uri);
+    if (!parsed) {
+      res.status(400).json({ error: "Invalid Spotify track URI." });
+      return;
+    }
+    try {
+      await spotify.addToQueue(parsed.uri);
+    } catch (error) {
+      if (
+        error instanceof SpotifyError &&
+        (error.status === 404 || /not found|no active device/i.test(spotifyErrorMessage(error)))
+      ) {
+        res.status(409).json({
+          error: `${config.spotify.deviceName} isn't playing right now — tap a track or Play first.`
+        });
+        return;
+      }
+      throw error;
+    }
+    events.emit("player-command", {});
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/guest/qr.svg", async (req, res, next) => {
   if (!config.guest.enabled) {
     res.status(404).json({ error: "Guest queue is disabled." });

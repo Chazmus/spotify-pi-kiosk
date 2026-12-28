@@ -218,6 +218,82 @@ describe("SpotifyClient", () => {
     }
     expect(fetchImpl.mock.calls.length).toBe(callsBefore);
   });
+
+  it("normalizes 2026 playlist items.item payloads and paginates beyond 100 tracks", async () => {
+    const page1 = Array.from({ length: 100 }, (_, idx) => ({
+      item: {
+        id: `t-${idx + 1}`,
+        name: `Track ${idx + 1}`,
+        uri: `spotify:track:t${idx + 1}`
+      },
+      track: {}
+    }));
+    const page2 = [
+      {
+        item: {
+          id: "t-101",
+          name: "Track 101",
+          uri: "spotify:track:t101"
+        },
+        track: {}
+      },
+      { item: null, track: null }
+    ];
+    const fetchImpl = vi.fn(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/playlists/pl-1")) {
+        return response({
+          id: "pl-1",
+          name: "Big List",
+          uri: "spotify:playlist:pl-1",
+          items: {
+            items: page1,
+            total: 101,
+            limit: 100,
+            offset: 0,
+            next: "https://api.spotify.com/v1/playlists/pl-1/items?offset=100&limit=100"
+          }
+        });
+      }
+      if (target.includes("/playlists/pl-1/items?offset=100&limit=100")) {
+        return response({
+          items: page2,
+          total: 101,
+          limit: 100,
+          offset: 100,
+          next: null
+        });
+      }
+      return response(null, 404);
+    });
+    const client = new SpotifyClient({
+      config: config(),
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000
+      }),
+      fetchImpl
+    });
+
+    const playlist = await client.playlist("pl-1");
+
+    expect(playlist.tracks.items).toHaveLength(101);
+    expect(playlist.tracks.items[0].track).toMatchObject({
+      id: "t-1",
+      name: "Track 1",
+      uri: "spotify:track:t1"
+    });
+    expect(playlist.tracks.items[100].track).toMatchObject({
+      id: "t-101",
+      name: "Track 101",
+      uri: "spotify:track:t101"
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringContaining("/playlists/pl-1/items?offset=100&limit=100"),
+      expect.any(Object)
+    );
+  });
 });
 
 function config() {

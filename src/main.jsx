@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Disc3,
@@ -9,6 +10,7 @@ import {
   Library,
   ListMusic,
   ListOrdered,
+  ListPlus,
   Loader2,
   LogIn,
   Minus,
@@ -511,6 +513,28 @@ export function App() {
     }
   }, [clearError, interact, isDemo, player, schedulePlayerRefresh, showError]);
 
+  const queueTrack = useCallback(async (track) => {
+    if (!track?.uri) return false;
+    interact();
+    if (isDemo) {
+      showGuestNotice(`Queued ${track.name}`);
+      return true;
+    }
+    try {
+      await api("/api/player/queue", {
+        method: "POST",
+        body: JSON.stringify({ uri: track.uri })
+      });
+      clearError();
+      setQueueRefreshTick((tick) => tick + 1);
+      showGuestNotice(`Queued ${track.name}`);
+      return true;
+    } catch (apiError) {
+      showError(apiError.message);
+      return false;
+    }
+  }, [clearError, interact, isDemo, showError, showGuestNotice]);
+
   const toggleSaved = async () => {
     const trackId = item?.id;
     if (!trackId || item?.type === "episode") return;
@@ -674,6 +698,7 @@ export function App() {
             <Detail
               detail={detail}
               onPlay={command}
+              onQueueTrack={queueTrack}
               onBack={backFromDetail}
               onDetail={(kind, id) => openDetail(kind, id, { push: true })}
             />
@@ -1584,13 +1609,14 @@ function MediaSection({ section, onPlay, onDetail }) {
   );
 }
 
-function Detail({ detail, onPlay, onBack, onDetail }) {
+function Detail({ detail, onPlay, onQueueTrack, onBack, onDetail }) {
   if (!detail) return null;
   if (detail.kind === "artists") {
     return (
       <ArtistDetail
         data={detail.data}
         onPlay={onPlay}
+        onQueueTrack={onQueueTrack}
         onBack={onBack}
         onDetail={onDetail}
       />
@@ -1600,20 +1626,140 @@ function Detail({ detail, onPlay, onBack, onDetail }) {
     <CollectionDetail
       detail={detail}
       onPlay={onPlay}
+      onQueueTrack={onQueueTrack}
       onBack={onBack}
     />
   );
 }
 
-function CollectionDetail({ detail, onPlay, onBack }) {
+function extractCollectionTracks(detail) {
+  const data = detail?.data;
+  if (!data) return [];
+  if (detail.kind === "playlists") {
+    const rows = data.tracks?.items || data.items?.items || [];
+    return rows.map((row) => row?.track || row?.item || null).filter(Boolean);
+  }
+  if (detail.kind === "albums") {
+    return (data.tracks?.items || data.items?.items || []).filter(Boolean);
+  }
+  return [];
+}
+
+function DetailTrackList({ tracks, showArt, onSelectTrack, onQueueTrack }) {
+  const [queueingKey, setQueueingKey] = useState("");
+  const [queuedKeys, setQueuedKeys] = useState(() => new Set());
+  const timersRef = useRef(new Map());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  const handleQueue = async (track, rowKey) => {
+    if (!onQueueTrack || !track?.uri || queueingKey === rowKey) return;
+    setQueueingKey(rowKey);
+    const ok = await onQueueTrack(track);
+    setQueueingKey((current) => (current === rowKey ? "" : current));
+    if (!ok) return;
+    setQueuedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(rowKey);
+      return next;
+    });
+    const existingTimer = timersRef.current.get(rowKey);
+    if (existingTimer) clearTimeout(existingTimer);
+    const timer = setTimeout(() => {
+      timersRef.current.delete(rowKey);
+      setQueuedKeys((prev) => {
+        if (!prev.has(rowKey)) return prev;
+        const next = new Set(prev);
+        next.delete(rowKey);
+        return next;
+      });
+    }, 3000);
+    timersRef.current.set(rowKey, timer);
+  };
+
+  if (!tracks.length) {
+    return <p className="detailEmpty">No tracks available.</p>;
+  }
+
+  return (
+    <div className="trackList">
+      {tracks.map((track, index) => {
+        const rowKey = `${track.id || track.uri || index}-${index}`;
+        const canQueue = Boolean(track.uri?.startsWith("spotify:track:"));
+        const isQueued = queuedKeys.has(rowKey);
+        const isBusy = queueingKey === rowKey;
+        const art = showArt ? largestImage(track.album?.images || track.images || []) : null;
+        return (
+          <div key={rowKey} className="trackItem">
+            <button
+              type="button"
+              className="trackRowMain"
+              onClick={() => onSelectTrack(track)}
+            >
+              {showArt ? (
+                art
+                  ? <img className="trackArt" src={art.url} alt="" loading="lazy" draggable={false} />
+                  : <div className="trackArt emptyCover" />
+              ) : (
+                <span className="trackIndex">{index + 1}</span>
+              )}
+              <div className="trackMeta">
+                <strong>{track.name}</strong>
+                <small>{artists(track) || track.album?.name || ""}</small>
+              </div>
+              {track.duration_ms > 0 ? (
+                <span className="trackDuration">{formatMs(track.duration_ms)}</span>
+              ) : null}
+            </button>
+            {canQueue ? (
+              <button
+                type="button"
+                className={`trackQueueBtn ${isQueued ? "is-queued" : ""}`}
+                disabled={isBusy}
+                onClick={() => handleQueue(track, rowKey)}
+                title={isQueued ? "Queued" : "Add to queue"}
+                aria-label={isQueued ? `Queued ${track.name}` : `Queue ${track.name}`}
+              >
+                {isBusy ? (
+                  <Loader2 size={15} className="guestSpin" />
+                ) : isQueued ? (
+                  <Check size={16} />
+                ) : (
+                  <ListPlus size={16} />
+                )}
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CollectionDetail({ detail, onPlay, onQueueTrack, onBack }) {
   const data = detail.data;
   const image = largestImage(data.images || data.album?.images || []);
   const uri = data.uri;
-  const tracks = detail.kind === "playlists"
-    ? data.tracks?.items?.map((row) => row.track).filter(Boolean) || []
-    : detail.kind === "albums"
-      ? data.tracks?.items || []
-      : [];
+  const tracks = extractCollectionTracks(detail);
+  const subtitle = artists(data) || data.owner?.display_name || readableType(data);
+  const playCollectionTrack = (track) => {
+    if (
+      uri &&
+      (detail.kind === "playlists" || detail.kind === "albums") &&
+      track?.uri?.startsWith("spotify:track:")
+    ) {
+      onPlay("/api/player/play", { contextUri: uri, offset: { uri: track.uri } }, "PUT");
+      return;
+    }
+    onPlay("/api/player/play", { uri: track.uri }, "PUT");
+  };
+
   return (
     <section className="detail">
       <div className="detailHero">
@@ -1627,7 +1773,10 @@ function CollectionDetail({ detail, onPlay, onBack }) {
         <div>
           <p className="eyebrow">{detail.kind.replace(/s$/, "")}</p>
           <h1>{data.name}</h1>
-          <p>{artists(data) || data.owner?.display_name || readableType(data)}</p>
+          <p>
+            {subtitle}
+            {tracks.length ? ` · ${tracks.length} tracks` : ""}
+          </p>
           <button
             className="primaryAction"
             onClick={() => onPlay("/api/player/play", { contextUri: uri }, "PUT")}
@@ -1636,23 +1785,17 @@ function CollectionDetail({ detail, onPlay, onBack }) {
           </button>
         </div>
       </div>
-      <div className="trackList">
-        {tracks.slice(0, 30).map((track) => (
-          <button
-            key={track.id || track.uri}
-            className="trackRow"
-            onClick={() => onPlay("/api/player/play", { uri: track.uri }, "PUT")}
-          >
-            <span>{track.name}</span>
-            <small>{artists(track)}</small>
-          </button>
-        ))}
-      </div>
+      <DetailTrackList
+        tracks={tracks}
+        showArt={detail.kind === "playlists"}
+        onSelectTrack={playCollectionTrack}
+        onQueueTrack={onQueueTrack}
+      />
     </section>
   );
 }
 
-function ArtistDetail({ data, onPlay, onBack, onDetail }) {
+function ArtistDetail({ data, onPlay, onQueueTrack, onBack, onDetail }) {
   const image = largestImage(data.images || []);
   const albums = data.albums || [];
   const topTracks = data.topTracks || [];
@@ -1702,18 +1845,12 @@ function ArtistDetail({ data, onPlay, onBack, onDetail }) {
       {topTracks.length ? (
         <div className="detailSection">
           <h2 className="detailSectionHeader">Popular</h2>
-          <div className="trackList">
-            {topTracks.map((track) => (
-              <button
-                key={track.id || track.uri}
-                className="trackRow"
-                onClick={() => onPlay("/api/player/play", { uri: track.uri }, "PUT")}
-              >
-                <span>{track.name}</span>
-                <small>{track.album?.name || artists(track)}</small>
-              </button>
-            ))}
-          </div>
+          <DetailTrackList
+            tracks={topTracks}
+            showArt={false}
+            onSelectTrack={(track) => onPlay("/api/player/play", { uri: track.uri }, "PUT")}
+            onQueueTrack={onQueueTrack}
+          />
         </div>
       ) : null}
     </section>
