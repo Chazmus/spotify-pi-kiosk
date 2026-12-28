@@ -1407,13 +1407,14 @@ input[type="range"]::-webkit-slider-runnable-track {
 .sectionHeaderBtn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 4px 10px 4px 0;
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: opacity 140ms ease;
 }
 
@@ -1439,7 +1440,7 @@ input[type="range"]::-webkit-slider-runnable-track {
 
 .sectionHeaderBtn:hover .sectionSeeAll,
 .sectionHeaderBtn:active .sectionSeeAll {
-  color: #1ed760;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .playlistsScroll {

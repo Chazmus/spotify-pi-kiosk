@@ -1377,8 +1377,7 @@ function MediaSection({ section, onPlay, onDetail }) {
             onClick={section.onHeaderClick}
           >
             <h2>{section.title}</h2>
-            <span className="sectionSeeAll">
-              {section.total ? `All ${section.total}` : "See all"}
+            <span className="sectionSeeAll" aria-hidden>
               <ChevronRight size={14} strokeWidth={2} />
             </span>
           </button>
