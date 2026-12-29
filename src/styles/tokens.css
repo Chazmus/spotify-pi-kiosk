@@ -1,0 +1,61 @@
+/* Design Tokens — Kitchen Jukebox
+ *
+ * Visual contract:
+ * - Monochrome dark glass first.
+ * - --accent-spotify (#1ed760) is reserved EXCLUSIVELY for stateful playback
+ *   toggles (Heart, Shuffle, Repeat). Never use on action buttons, headers,
+ *   chevrons, QR icons, Song Radio, focus/tap flashes, or /guest.
+ */
+
+:root {
+  /* Surfaces */
+  --bg-canvas: #000;
+  --bg-canvas-guest: #070709;
+  --surface-subtle: rgba(255, 255, 255, 0.04);
+  --surface-glass: rgba(255, 255, 255, 0.08);
+  --surface-glass-hover: rgba(255, 255, 255, 0.14);
+  --surface-elevated: rgba(16, 16, 18, 0.96);
+  --surface-backdrop: rgba(0, 0, 0, 0.6);
+  --surface-notice: rgba(24, 24, 28, 0.94);
+  --surface-error: rgba(160, 28, 28, 0.94);
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.14);
+
+  /* Text opacity ramp (4-step hierarchy) */
+  --text-primary: rgba(255, 255, 255, 0.90);
+  --text-secondary: rgba(255, 255, 255, 0.62);
+  --text-muted: rgba(255, 255, 255, 0.42);
+  --text-faint: rgba(255, 255, 255, 0.28);
+
+  /* Accent — playback toggles ONLY (Heart, Shuffle, Repeat) */
+  --accent-spotify: #1ed760;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* Touch targets */
+  --tap-min: 40px;
+  --tap-compact: 36px;
+
+  /* Z-index layers */
+  --z-backdrop: 0;
+  --z-cue: 4;
+  --z-rail: 6;
+  --z-toast: 12;
+  --z-overlay: 30;
+  --z-modal: 40;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 650ms;
+
+  /* Backdrop legibility shadow for borderless text over artwork */
+  --text-shadow-art: 0 1px 12px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.45);
+}

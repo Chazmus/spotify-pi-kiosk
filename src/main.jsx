@@ -29,6 +29,8 @@ import {
   X,
   Speaker
 } from "lucide-react";
+import "./styles/tokens.css";
+import "./styles/base.css";
 import "./styles.css";
 import {
   applyVirtualKey,
