@@ -1,0 +1,63 @@
+.uiToast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.uiToast--floating {
+  position: absolute;
+  z-index: var(--z-toast);
+  left: 68px;
+  right: 18px;
+  bottom: 14px;
+  align-items: flex-start;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  animation: toastIn var(--dur-base) var(--ease-out) both;
+}
+
+.uiToast--inline {
+  position: relative;
+}
+
+.uiToast--notice {
+  background: var(--surface-notice);
+  border: 1px solid var(--border-default);
+}
+
+.uiToast--error {
+  background: var(--surface-error);
+  border: 1px solid rgba(255, 140, 140, 0.24);
+  color: #fff;
+}
+
+.uiToastMessage {
+  flex: 1;
+  min-width: 0;
+}
+
+.uiToastDismiss {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.uiToastDismiss:hover {
+  background: rgba(255, 255, 255, 0.18);
+}

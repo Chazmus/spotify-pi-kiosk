@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Disc3, Loader2, Plus, Search, X } from "lucide-react";
+import { Toast } from "./components/Toast.jsx";
+import { TrackRow } from "./components/TrackRow.jsx";
 
 const GUEST_ID_STORAGE_KEY = "jukebox_guest_id";
 const GUEST_NAME_STORAGE_KEY = "jukebox_guest_name";
@@ -252,20 +254,12 @@ export function GuestApp() {
           </form>
 
           {notice ? (
-            <div
-              className={`guestNotice ${notice.tone === "error" ? "is-error" : ""}`}
-              role="status"
-            >
-              <span>{notice.text}</span>
-              <button
-                type="button"
-                className="guestNoticeClose"
-                aria-label="Dismiss"
-                onClick={() => setNotice(null)}
-              >
-                <X size={14} />
-              </button>
-            </div>
+            <Toast
+              message={notice.text}
+              tone={notice.tone === "error" ? "error" : "notice"}
+              inline
+              onDismiss={() => setNotice(null)}
+            />
           ) : null}
 
           {results.length ? (
@@ -275,39 +269,37 @@ export function GuestApp() {
                 const isBusy = queueingUri === track.uri;
                 const disabled = isBusy || isQueued || quotaExhausted;
                 return (
-                  <div key={track.uri || track.id} className="guestTrackRow">
-                    {track.image
-                      ? <img className="guestTrackArt" src={track.image} alt="" />
-                      : <div className="guestTrackArt guestArtFallback" />
+                  <TrackRow
+                    key={track.uri || track.id}
+                    variant="card"
+                    showArt
+                    artUrl={track.image || ""}
+                    artSize="lg"
+                    title={track.name}
+                    subtitle={`${track.artists}${track.durationMs ? ` · ${formatDuration(track.durationMs)}` : ""}`}
+                    trailing={
+                      <button
+                        type="button"
+                        className={`uiTrackQueueBtn uiTrackQueueBtn--labeled ${isQueued ? "is-queued" : ""}`}
+                        disabled={disabled}
+                        onClick={() => handleQueueTrack(track)}
+                      >
+                        {isBusy ? (
+                          <Loader2 size={15} className="guestSpin" />
+                        ) : isQueued ? (
+                          <>
+                            <Check size={15} />
+                            <span>Queued</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={15} />
+                            <span>Queue</span>
+                          </>
+                        )}
+                      </button>
                     }
-                    <div className="guestTrackMeta">
-                      <strong>{track.name}</strong>
-                      <small>
-                        {track.artists}
-                        {track.durationMs ? ` · ${formatDuration(track.durationMs)}` : ""}
-                      </small>
-                    </div>
-                    <button
-                      type="button"
-                      className={`guestQueueBtn ${isQueued ? "is-queued" : ""}`}
-                      disabled={disabled}
-                      onClick={() => handleQueueTrack(track)}
-                    >
-                      {isBusy ? (
-                        <Loader2 size={15} className="guestSpin" />
-                      ) : isQueued ? (
-                        <>
-                          <Check size={15} />
-                          <span>Queued</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus size={15} />
-                          <span>Queue</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  />
                 );
               })}
             </div>
@@ -324,22 +316,16 @@ export function GuestApp() {
           {queue.length ? (
             <div className="guestCard guestQueueList">
               {queue.map((track, index) => (
-                <div key={`${track.id || track.uri}-${index}`} className="guestQueueRow">
-                  <span className="guestQueueIndex">{index + 1}</span>
-                  {track.image
-                    ? <img className="guestQueueArt" src={track.image} alt="" />
-                    : <div className="guestQueueArt guestArtFallback" />
-                  }
-                  <div className="guestTrackMeta">
-                    <strong>{track.name}</strong>
-                    <small>{track.artists}</small>
-                    {track.requestedBy ? (
-                      <span className="guestQueueRequester">
-                        Requested by {track.requestedBy}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                <TrackRow
+                  key={`${track.id || track.uri}-${index}`}
+                  index={index + 1}
+                  showArt
+                  artUrl={track.image || ""}
+                  artSize="md"
+                  title={track.name}
+                  subtitle={track.artists}
+                  requester={track.requestedBy || ""}
+                />
               ))}
             </div>
           ) : (

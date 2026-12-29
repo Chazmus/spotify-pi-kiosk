@@ -1,0 +1,184 @@
+.uiTrackRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.uiTrackRow--card {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  gap: 12px;
+}
+
+.uiTrackRowMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--dur-fast) ease;
+}
+
+.uiTrackRow--card .uiTrackRowMain {
+  padding: 0;
+  min-height: 0;
+}
+
+.uiTrackRowMain.is-interactive:hover,
+.uiTrackRowMain.is-interactive:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.uiTrackRowIndex {
+  width: 22px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.uiTrackRowArt {
+  border-radius: 7px;
+  object-fit: cover;
+  flex-shrink: 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  background: linear-gradient(135deg, #1e1e1e, #111);
+}
+
+.uiTrackRowArt--sm {
+  width: 40px;
+  height: 40px;
+}
+
+.uiTrackRowArt--md {
+  width: 44px;
+  height: 44px;
+}
+
+.uiTrackRowArt--lg {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+}
+
+.uiTrackRowMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uiTrackRowMeta strong {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uiTrackRowMeta small {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uiTrackRowRequester {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uiTrackRowDuration {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.uiTrackRowTrailing {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.uiTrackQueueBtn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-glass);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform 100ms ease;
+}
+
+.uiTrackQueueBtn--labeled {
+  width: auto;
+  min-width: 82px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.uiTrackQueueBtn:hover:not(:disabled),
+.uiTrackQueueBtn:active:not(:disabled) {
+  background: var(--surface-glass-hover);
+  color: #fff;
+}
+
+.uiTrackQueueBtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.uiTrackQueueBtn.is-queued {
+  background: var(--surface-glass-hover);
+  color: var(--text-primary);
+}
+
+.uiTrackQueueBtn--labeled.is-queued {
+  background: var(--surface-subtle);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.uiTrackQueueBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

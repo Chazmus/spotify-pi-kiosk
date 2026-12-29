@@ -31,6 +31,12 @@ import {
 } from "lucide-react";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import { BlendImage } from "./components/BlendImage.jsx";
+import { EmptyState } from "./components/EmptyState.jsx";
+import { IconButton } from "./components/IconButton.jsx";
+import { Overlay } from "./components/Overlay.jsx";
+import { Toast } from "./components/Toast.jsx";
+import { TrackRow } from "./components/TrackRow.jsx";
 import "./styles.css";
 import {
   applyVirtualKey,
@@ -691,12 +697,33 @@ export function App() {
         />
       ) : null}
 
-      {!config?.configured ? <SetupPanel envFile={config?.envFile} /> : null}
-      {config?.configured && !config?.authenticated ? <LoginPanel /> : null}
+      {!config?.configured ? (
+        <EmptyState
+          variant="panel"
+          title="Spotify setup needed"
+          description={
+            <>
+              Fill in <code>{config?.envFile || ".env"}</code> with your Spotify client ID and secret, then restart the server.
+            </>
+          }
+        />
+      ) : null}
+      {config?.configured && !config?.authenticated ? (
+        <EmptyState
+          variant="panel"
+          title="Connect Spotify"
+          description="Authorize the Spotify Premium account for this stereo."
+          action={
+            <a className="loginLink" href="/api/auth/login">
+              <LogIn size={15} /> Login with Spotify
+            </a>
+          }
+        />
+      ) : null}
       {error ? (
-        <Toast message={error} onDismiss={clearError} />
+        <Toast message={error} tone="error" onDismiss={clearError} />
       ) : guestNotice ? (
-        <NoticeToast message={guestNotice} onDismiss={clearGuestNotice} />
+        <Toast message={guestNotice} tone="notice" onDismiss={clearGuestNotice} />
       ) : null}
       {loading ? <Loader2 className="spinner" size={20} /> : null}
 
@@ -769,78 +796,6 @@ export function App() {
   );
 }
 
-const BLEND_MS = 650;
-
-function BlendImage({ src, imageKey, className = "", alt = "" }) {
-  const [layers, setLayers] = useState(() =>
-    src ? [{ key: imageKey ?? src, src }] : []
-  );
-
-  useLayoutEffect(() => {
-    if (!src) {
-      setLayers([]);
-      return;
-    }
-    const key = imageKey ?? src;
-    setLayers((prev) => {
-      const last = prev[prev.length - 1];
-      if (last?.key === key) return prev;
-      return [...prev.slice(-1), { key, src }];
-    });
-  }, [imageKey, src]);
-
-  useEffect(() => {
-    if (layers.length < 2) return undefined;
-    const outgoingKey = layers[0].key;
-    const timer = setTimeout(() => {
-      setLayers((prev) => prev.filter((layer) => layer.key !== outgoingKey));
-    }, BLEND_MS);
-    return () => clearTimeout(timer);
-  }, [layers]);
-
-  if (!layers.length) return null;
-
-  return (
-    <div className={`blendStack ${className}`.trim()} aria-hidden={!alt}>
-      {layers.map((layer, index) => {
-        const isTop = index === layers.length - 1;
-        const role = layers.length > 1 ? (isTop ? "in" : "out") : "hold";
-        return (
-          <img
-            key={layer.key}
-            className={`blendLayer blendLayer--${role}`}
-            src={layer.src}
-            alt={isTop ? alt : ""}
-            draggable={false}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-function Toast({ message, onDismiss }) {
-  return (
-    <div className="toast" role="alert">
-      <span>{message}</span>
-      <button type="button" className="toastDismiss" onClick={onDismiss} aria-label="Dismiss">
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
-
-function NoticeToast({ message, onDismiss }) {
-  return (
-    <div className="toast toast--notice" role="status" aria-live="polite">
-      <span>{message}</span>
-      <button type="button" className="toastDismiss" onClick={onDismiss} aria-label="Dismiss">
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
-
 function useGuestNotice() {
   const [notice, setNotice] = useState("");
   const dismissTimer = useRef(null);
@@ -864,23 +819,27 @@ function useGuestNotice() {
 
 function GuestQrOverlay({ url, deviceName, onClose }) {
   return (
-    <div className="guestQrOverlay" role="dialog" aria-modal="true" aria-label="Add to Queue">
-      <button
-        type="button"
-        className="guestQrBackdrop"
-        aria-label="Close Guest Queue"
-        onClick={onClose}
-      />
+    <Overlay
+      open
+      layer="modal"
+      align="center"
+      label="Add to Queue"
+      backdropLabel="Close Guest Queue"
+      className="guestQrOverlay"
+      onClose={onClose}
+    >
       <div className="guestQrCard">
-        <button
-          type="button"
+        <IconButton
+          variant="glass"
+          size="sm"
+          round
           className="guestQrClose"
           aria-label="Close"
           title="Close"
           onClick={onClose}
         >
           <X size={18} />
-        </button>
+        </IconButton>
         <p className="guestQrEyebrow">Guest Queue</p>
         <h2>Add to Queue</h2>
         <p className="guestQrCopy">
@@ -891,7 +850,7 @@ function GuestQrOverlay({ url, deviceName, onClose }) {
         </div>
         {url ? <code className="guestQrUrl">{url}</code> : null}
       </div>
-    </div>
+    </Overlay>
   );
 }
 
@@ -967,37 +926,50 @@ function SideControls({
 }) {
   return (
     <nav className="sideRail" aria-label="Library controls">
-      <button
-        className={`railButton primary ${searchActive ? "active" : ""}`}
+      <IconButton
+        variant="rail"
+        size="rail"
+        active={searchActive}
+        className="railPrimary"
         onClick={onHome}
         title={searchActive ? "Home" : "Library"}
         aria-label={searchActive ? "Home" : "Library"}
       >
         {searchActive ? <Home size={20} /> : <ListMusic size={20} />}
-      </button>
-      <button
-        className={`railButton ${searchOpen ? "active" : ""}`}
+      </IconButton>
+      <IconButton
+        variant="rail"
+        size="rail"
+        active={searchOpen}
         onClick={onSearch}
         title="Search"
         aria-label="Search"
       >
         <Search size={18} />
-      </button>
+      </IconButton>
       {guestEnabled ? (
-        <button
-          type="button"
-          className={`railButton guestRailButton ${guestQrOpen ? "is-open" : ""}`}
+        <IconButton
+          variant="rail"
+          size="rail"
+          active={guestQrOpen}
           onClick={onOpenGuestQr}
           title="Guest Queue"
           aria-label="Guest Queue"
         >
           <QrCode size={18} />
-        </button>
+        </IconButton>
       ) : null}
       {hasPlayback ? (
-        <button className="railButton nowRailButton" onClick={onNow} title="Now Playing">
+        <IconButton
+          variant="rail"
+          size="rail"
+          className="nowRailButton"
+          onClick={onNow}
+          title="Now Playing"
+          aria-label="Now Playing"
+        >
           <Disc3 size={18} />
-        </button>
+        </IconButton>
       ) : null}
     </nav>
   );
@@ -1045,16 +1017,17 @@ function SearchOverlay({ query, setQuery, onSubmit, onClose, virtualKeyboardEnab
   }, [onSubmit]);
 
   return (
-    <form
+    <Overlay
+      open
+      as="form"
+      layer="overlay"
+      align={showVirtualKeyboard ? "bottom" : "top"}
+      label="Search Spotify"
+      backdropLabel="Close search"
       className={`searchOverlay ${showVirtualKeyboard ? "" : "is-native-keyboard"}`}
+      onClose={onClose}
       onSubmit={onSubmit}
     >
-      <button
-        type="button"
-        className="searchBackdrop"
-        aria-label="Close search"
-        onClick={onClose}
-      />
       <div className="searchSheet">
         <div className="searchSheetHeader">
           <div className="searchField">
@@ -1086,62 +1059,52 @@ function SearchOverlay({ query, setQuery, onSubmit, onClose, virtualKeyboardEnab
               Search
             </button>
           ) : null}
-          <button type="button" className="searchClose" onClick={onClose} title="Close">
+          <IconButton
+            variant="glyph"
+            className="searchClose"
+            onClick={onClose}
+            title="Close"
+            aria-label="Close"
+          >
             <X size={18} strokeWidth={1.5} />
-          </button>
+          </IconButton>
         </div>
         {showVirtualKeyboard ? (
           <VirtualKeyboard onKey={handleVirtualKey} onSearch={submitFromKeyboard} />
         ) : null}
       </div>
-    </form>
-  );
-}
-
-function SetupPanel({ envFile }) {
-  const envPath = envFile || ".env";
-  return (
-    <section className="setupPanel">
-      <h1>Spotify setup needed</h1>
-      <p>
-        Fill in <code>{envPath}</code> with your Spotify client ID and secret, then restart the server.
-      </p>
-    </section>
-  );
-}
-
-function LoginPanel() {
-  return (
-    <section className="setupPanel">
-      <h1>Connect Spotify</h1>
-      <p>Authorize the Spotify Premium account for this stereo.</p>
-      <a className="loginLink" href="/api/auth/login"><LogIn size={15} /> Login with Spotify</a>
-    </section>
+    </Overlay>
   );
 }
 
 function QueueOverlay({ open, items, onClose, onPlayTrack }) {
   return (
-    <div
-      className={`queueOverlay ${open ? "is-open" : ""}`}
-      aria-hidden={!open}
+    <Overlay
+      open={open}
+      keepMounted
+      layer="overlay"
+      align="drawer"
+      label="Up next"
+      backdropLabel="Close queue"
+      className="queueOverlay"
+      onClose={onClose}
     >
-      <button
-        type="button"
-        className="queueBackdrop"
-        aria-label="Close queue"
-        tabIndex={open ? 0 : -1}
-        onClick={onClose}
-      />
       <aside className="queueDrawer" aria-label="Up next">
         <div className="queueDrawerHeader">
           <div>
             <p className="queueDrawerEyebrow">Queue</p>
             <h2>Up next</h2>
           </div>
-          <button type="button" className="queueClose" onClick={onClose} title="Close">
+          <IconButton
+            variant="glass"
+            size="sm"
+            round
+            onClick={onClose}
+            title="Close"
+            aria-label="Close"
+          >
             <X size={18} />
-          </button>
+          </IconButton>
         </div>
         <div className="queueDrawerList">
           {!items.length ? (
@@ -1150,33 +1113,23 @@ function QueueOverlay({ open, items, onClose, onPlayTrack }) {
           {items.map((track, index) => {
             const art = largestImage(track.album?.images || track.images || []);
             return (
-              <button
+              <TrackRow
                 key={`${track.id || track.uri}-${index}`}
-                type="button"
-                className="queueRow"
-                onClick={() => onPlayTrack(track)}
-                title={`Play ${track.name}`}
-              >
-                <span className="queueIndex">{index + 1}</span>
-                {art
-                  ? <img className="queueArt" src={art.url} alt="" draggable={false} />
-                  : <div className="queueArt emptyCover" />
-                }
-                <div className="queueMeta">
-                  <strong>{track.name}</strong>
-                  <small>{artists(track)}</small>
-                  {track.requestedBy ? (
-                    <span className="queueRequester">
-                      Requested by {track.requestedBy}
-                    </span>
-                  ) : null}
-                </div>
-              </button>
+                index={index + 1}
+                artUrl={art?.url || ""}
+                showArt
+                artSize="md"
+                title={track.name}
+                subtitle={artists(track)}
+                requester={track.requestedBy || ""}
+                onSelect={() => onPlayTrack(track)}
+                selectTitle={`Play ${track.name}`}
+              />
             );
           })}
         </div>
       </aside>
-    </div>
+    </Overlay>
   );
 }
 
@@ -1394,35 +1347,43 @@ function NowPlaying({
       </div>
 
       <div className="nowHeader">
-        <button className="menuMark" onClick={onLibrary} title="Library">
+        <IconButton
+          variant="glass"
+          size="sm"
+          onClick={onLibrary}
+          title="Library"
+          aria-label="Library"
+        >
           <ListMusic size={18} />
-        </button>
+        </IconButton>
         <div className="nowContext">
           <p>Playing from {contextLabel.type}</p>
           <strong title={contextLabel.name}>{contextLabel.name}</strong>
         </div>
         <div className="nowHeaderActions">
           {guestEnabled ? (
-            <button
-              type="button"
-              className={`guestHeaderBtn ${guestQrOpen ? "is-open" : ""}`}
+            <IconButton
+              variant="glass"
+              size="sm"
+              active={guestQrOpen}
               onClick={onOpenGuestQr}
               title="Guest Queue"
               aria-label="Guest Queue"
             >
               <QrCode size={18} />
-            </button>
+            </IconButton>
           ) : null}
-          <button
-            type="button"
-            className={`queueToggle ${queueOpen ? "active" : ""}`}
+          <IconButton
+            variant="glass"
+            size="sm"
+            active={queueOpen}
             onClick={() => setQueueOpen((open) => !open)}
             title="Queue"
             aria-label="Queue"
             aria-expanded={queueOpen}
           >
             <ListOrdered size={18} />
-          </button>
+          </IconButton>
         </div>
       </div>
 
@@ -1484,25 +1445,38 @@ function NowPlaying({
         </div>
 
         <div className="controlRow">
-          <button
-            className={`smallGlyph ${saved ? "active" : ""}`}
+          <IconButton
+            variant="glyph"
+            size="sm"
+            toggleActive={saved}
             onClick={onToggleSaved}
             disabled={!canSave}
             title={saved ? "Remove from Liked Songs" : "Save to Liked Songs"}
+            aria-label={saved ? "Remove from Liked Songs" : "Save to Liked Songs"}
           >
             <Heart size={16} fill={saved ? "currentColor" : "none"} />
-          </button>
-          <button
-            className={`smallGlyph ${player?.shuffle_state ? "active" : ""}`}
+          </IconButton>
+          <IconButton
+            variant="glyph"
+            size="sm"
+            toggleActive={Boolean(player?.shuffle_state)}
             onClick={() => onCommand("/api/player/shuffle", { state: !player?.shuffle_state })}
             title="Shuffle"
+            aria-label="Shuffle"
           >
             <Shuffle size={16} />
-          </button>
-          <button onClick={() => onCommand("/api/player/previous")} title="Previous">
+          </IconButton>
+          <button
+            type="button"
+            className="transportBtn"
+            onClick={() => onCommand("/api/player/previous")}
+            title="Previous"
+            aria-label="Previous"
+          >
             <SkipBack size={22} />
           </button>
           <button
+            type="button"
             className="centerPlay"
             onClick={() =>
               player?.is_playing
@@ -1510,30 +1484,40 @@ function NowPlaying({
                 : onCommand("/api/player/play", {}, "PUT")
             }
             title={player?.is_playing ? "Pause" : "Play"}
+            aria-label={player?.is_playing ? "Pause" : "Play"}
           >
             {player?.is_playing ? <Pause size={20} /> : <Play size={22} />}
           </button>
-          <button onClick={() => onCommand("/api/player/next")} title="Next">
+          <button
+            type="button"
+            className="transportBtn"
+            onClick={() => onCommand("/api/player/next")}
+            title="Next"
+            aria-label="Next"
+          >
             <SkipForward size={22} />
           </button>
-          <button
-            className={`smallGlyph ${repeat !== "off" ? "active" : ""}`}
+          <IconButton
+            variant="glyph"
+            size="sm"
+            toggleActive={repeat !== "off"}
             onClick={() => onCommand("/api/player/repeat", { state: nextRepeat(repeat) })}
             title="Repeat"
+            aria-label="Repeat"
           >
             {repeat === "track" ? <Repeat1 size={16} /> : <Repeat size={16} />}
-          </button>
+          </IconButton>
           {radioEnabled ? (
-            <button
-              type="button"
-              className="smallGlyph"
+            <IconButton
+              variant="glyph"
+              size="sm"
               onClick={onStartRadio}
               disabled={!canRadio || radioLoading}
               title="Song Radio"
               aria-label="Song Radio"
             >
               {radioLoading ? <Loader2 size={16} className="guestSpin" /> : <Radio size={16} />}
-            </button>
+            </IconButton>
           ) : null}
         </div>
       </div>
@@ -1641,9 +1625,22 @@ function LibraryView({ sections, searchActive, authenticated, onPlay, onDetail }
   return (
     <section className="libraryView">
       <div className="libraryScroll">
-        {!authenticated ? <EmptyLibrary /> : null}
+        {!authenticated ? (
+          <EmptyState
+            variant="hero"
+            icon={<Disc3 size={44} />}
+            eyebrow="Spotify Kiosk"
+            title="Ready to play"
+            description="Log in, search, or connect from Spotify."
+          />
+        ) : null}
         {authenticated && !sections.length ? (
-          <EmptyState searchActive={searchActive} />
+          <EmptyState
+            variant="compact"
+            icon={<Library size={34} />}
+            eyebrow={searchActive ? "No results" : "Library"}
+            title={searchActive ? "Try another search" : "Ready to play"}
+          />
         ) : null}
         {sections.map((section) => (
           <MediaSection
@@ -1658,39 +1655,21 @@ function LibraryView({ sections, searchActive, authenticated, onPlay, onDetail }
   );
 }
 
-function EmptyLibrary() {
-  return (
-    <div className="readyHero">
-      <div className="placeholderDisc"><Disc3 size={44} /></div>
-      <div>
-        <p>Spotify Kiosk</p>
-        <h1>Ready to play</h1>
-        <span>Log in, search, or connect from Spotify.</span>
-      </div>
-    </div>
-  );
-}
-
-function EmptyState({ searchActive }) {
-  return (
-    <div className="readyHero small">
-      <div className="placeholderDisc"><Library size={34} /></div>
-      <div>
-        <p>{searchActive ? "No results" : "Library"}</p>
-        <h1>{searchActive ? "Try another search" : "Ready to play"}</h1>
-      </div>
-    </div>
-  );
-}
-
 function AllPlaylistsView({ items, loading, onBack, onPlay, onDetail }) {
   return (
     <section className="playlistsView">
       <div className="playlistsScroll">
         <div className="playlistsHeader">
-          <button type="button" className="backButton" onClick={onBack} title="Back" aria-label="Back">
+          <IconButton
+            variant="glass"
+            size="sm"
+            round
+            onClick={onBack}
+            title="Back"
+            aria-label="Back"
+          >
             <ChevronLeft size={20} />
-          </button>
+          </IconButton>
           <div>
             <h1>Your Playlists</h1>
             <p>
@@ -1837,46 +1816,37 @@ function DetailTrackList({ tracks, showArt, onSelectTrack, onQueueTrack }) {
         const isBusy = queueingKey === rowKey;
         const art = showArt ? largestImage(track.album?.images || track.images || []) : null;
         return (
-          <div key={rowKey} className="trackItem">
-            <button
-              type="button"
-              className="trackRowMain"
-              onClick={() => onSelectTrack(track)}
-            >
-              {showArt ? (
-                art
-                  ? <img className="trackArt" src={art.url} alt="" loading="lazy" draggable={false} />
-                  : <div className="trackArt emptyCover" />
-              ) : (
-                <span className="trackIndex">{index + 1}</span>
-              )}
-              <div className="trackMeta">
-                <strong>{track.name}</strong>
-                <small>{artists(track) || track.album?.name || ""}</small>
-              </div>
-              {track.duration_ms > 0 ? (
-                <span className="trackDuration">{formatMs(track.duration_ms)}</span>
-              ) : null}
-            </button>
-            {canQueue ? (
-              <button
-                type="button"
-                className={`trackQueueBtn ${isQueued ? "is-queued" : ""}`}
-                disabled={isBusy}
-                onClick={() => handleQueue(track, rowKey)}
-                title={isQueued ? "Queued" : "Add to queue"}
-                aria-label={isQueued ? `Queued ${track.name}` : `Queue ${track.name}`}
-              >
-                {isBusy ? (
-                  <Loader2 size={15} className="guestSpin" />
-                ) : isQueued ? (
-                  <Check size={16} />
-                ) : (
-                  <ListPlus size={16} />
-                )}
-              </button>
-            ) : null}
-          </div>
+          <TrackRow
+            key={rowKey}
+            index={showArt ? null : index + 1}
+            showArt={showArt}
+            artUrl={art?.url || ""}
+            artSize="sm"
+            title={track.name}
+            subtitle={artists(track) || track.album?.name || ""}
+            duration={track.duration_ms > 0 ? formatMs(track.duration_ms) : ""}
+            onSelect={() => onSelectTrack(track)}
+            trailing={
+              canQueue ? (
+                <button
+                  type="button"
+                  className={`uiTrackQueueBtn ${isQueued ? "is-queued" : ""}`}
+                  disabled={isBusy}
+                  onClick={() => handleQueue(track, rowKey)}
+                  title={isQueued ? "Queued" : "Add to queue"}
+                  aria-label={isQueued ? `Queued ${track.name}` : `Queue ${track.name}`}
+                >
+                  {isBusy ? (
+                    <Loader2 size={15} className="guestSpin" />
+                  ) : isQueued ? (
+                    <Check size={16} />
+                  ) : (
+                    <ListPlus size={16} />
+                  )}
+                </button>
+              ) : null
+            }
+          />
         );
       })}
     </div>
@@ -1904,9 +1874,16 @@ function CollectionDetail({ detail, onPlay, onQueueTrack, onBack }) {
   return (
     <section className="detail">
       <div className="detailHero">
-        <button className="backButton" onClick={onBack} title="Back">
+        <IconButton
+          variant="glass"
+          size="sm"
+          round
+          onClick={onBack}
+          title="Back"
+          aria-label="Back"
+        >
           <ChevronLeft size={20} />
-        </button>
+        </IconButton>
         {image
           ? <img src={image.url} alt="" draggable={false} />
           : <div className="tileArt" />
@@ -1945,9 +1922,16 @@ function ArtistDetail({ data, onPlay, onQueueTrack, onBack, onDetail }) {
   return (
     <section className="detail">
       <div className="detailHero">
-        <button className="backButton" onClick={onBack} title="Back">
+        <IconButton
+          variant="glass"
+          size="sm"
+          round
+          onClick={onBack}
+          title="Back"
+          aria-label="Back"
+        >
           <ChevronLeft size={20} />
-        </button>
+        </IconButton>
         {image
           ? <img src={image.url} alt="" draggable={false} />
           : <div className="tileArt" />

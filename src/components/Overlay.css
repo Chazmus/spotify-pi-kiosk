@@ -1,0 +1,70 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.overlay--layer-overlay {
+  z-index: var(--z-overlay);
+}
+
+.overlay--layer-modal {
+  z-index: var(--z-modal);
+}
+
+.overlay--center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn var(--dur-fast) ease both;
+}
+
+.overlay--bottom {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  animation: fadeIn var(--dur-fast) ease both;
+}
+
+.overlay--top {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  padding: max(20px, env(safe-area-inset-top, 0px)) 16px 0;
+  animation: fadeIn var(--dur-fast) ease both;
+}
+
+.overlay--drawer {
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-base) ease,
+    visibility 0s linear var(--dur-base);
+}
+
+.overlay--drawer.is-open {
+  pointer-events: auto;
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--dur-base) ease,
+    visibility 0s;
+}
+
+.overlayBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: var(--surface-backdrop);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+}
