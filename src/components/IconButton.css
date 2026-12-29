@@ -39,17 +39,12 @@
   color: var(--text-muted);
 }
 
-.iconBtn--glyph:hover:not(:disabled) {
-  color: var(--text-primary);
-}
-
 .iconBtn--glyph:active:not(:disabled) {
   transform: scale(0.92);
-  color: var(--text-active);
 }
 
-.iconBtn--glyph.is-active,
-.iconBtn--glyph.is-active:hover:not(:disabled) {
+.iconBtn--glyph.is-active {
+  background: var(--surface-glass-hover);
   color: var(--text-active);
 }
 
@@ -57,11 +52,6 @@
   background: var(--surface-glass);
   border-radius: 10px;
   color: var(--text-secondary);
-}
-
-.iconBtn--glass:hover:not(:disabled) {
-  background: var(--surface-glass-hover);
-  color: #fff;
 }
 
 .iconBtn--glass:active:not(:disabled),
@@ -76,15 +66,31 @@
   color: var(--text-muted);
 }
 
-.iconBtn--rail:hover:not(:disabled) {
-  background: var(--surface-glass);
-  color: var(--text-primary);
-}
-
 .iconBtn--rail:active:not(:disabled),
 .iconBtn--rail.is-active {
   background: var(--surface-glass-hover);
   color: var(--text-active);
+}
+
+@media (hover: hover) {
+  .iconBtn--glyph:hover:not(:disabled) {
+    color: var(--text-secondary);
+  }
+
+  .iconBtn--glyph.is-active:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.2);
+    color: var(--text-active);
+  }
+
+  .iconBtn--glass:hover:not(:disabled) {
+    background: var(--surface-glass-hover);
+    color: var(--text-active);
+  }
+
+  .iconBtn--rail:hover:not(:disabled) {
+    background: var(--surface-glass);
+    color: var(--text-primary);
+  }
 }
 
 .iconBtn--round {

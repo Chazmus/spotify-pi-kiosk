@@ -1449,6 +1449,7 @@ function NowPlaying({
             variant="glyph"
             size="sm"
             active={saved}
+            aria-pressed={saved}
             onClick={onToggleSaved}
             disabled={!canSave}
             title={saved ? "Remove from Liked Songs" : "Save to Liked Songs"}
@@ -1460,6 +1461,7 @@ function NowPlaying({
             variant="glyph"
             size="sm"
             active={Boolean(player?.shuffle_state)}
+            aria-pressed={Boolean(player?.shuffle_state)}
             onClick={() => onCommand("/api/player/shuffle", { state: !player?.shuffle_state })}
             title="Shuffle"
             aria-label="Shuffle"
@@ -1501,6 +1503,7 @@ function NowPlaying({
             variant="glyph"
             size="sm"
             active={repeat !== "off"}
+            aria-pressed={repeat !== "off"}
             onClick={() => onCommand("/api/player/repeat", { state: nextRepeat(repeat) })}
             title="Repeat"
             aria-label="Repeat"

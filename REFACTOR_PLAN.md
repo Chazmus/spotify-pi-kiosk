@@ -102,7 +102,7 @@ CSS can sit co-located alongside each view/component (`TrackRow.css`, `NowPlayin
 Don't blindly copy every quirk across during the refactor. Clean these up as we go:
 
 * **Consolidate button variants into `IconButton`:**
-  * `variant="glyph"` — Transport secondary icons (`Heart`, `Shuffle`, `Repeat`, `Radio`). Default `--text-muted` (`0.42`), no background circle, hover `--text-primary`. Active state uses solid white (`--text-active: #fff`, zero transparency).
+  * `variant="glyph"` — Transport secondary icons (`Heart`, `Shuffle`, `Repeat`, `Radio`). Default `--text-muted` (`0.42`), no background circle, hover `--text-secondary` (scoped to `@media (hover: hover)`). Active state uses solid white (`--text-active: #fff`, zero transparency) with a subtle glass backing (`--surface-glass-hover`).
   * `variant="glass"` — Header/modal icon buttons (`Queue`, `QR`, `Close`, `Back`). Consistent `36–40px` square/circle translucent dark surface, monochrome active/pressed state.
   * `variant="rail"` — Left-rail navigation buttons (`Library`, `Search`, `QR`, `Now Playing`). Monochrome only.
 * **Unify `TrackRow`:** One grid component used across Playlist detail, Album detail, Artist popular tracks, Queue drawer, and `/guest` search/up-next lists. Standardize thumbnail sizes (`40–48px`), truncation, duration formatting, optional index, optional requester subtitle, and optional trailing action button (`Queue` / `Queued`).
