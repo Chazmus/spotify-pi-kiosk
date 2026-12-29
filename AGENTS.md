@@ -84,7 +84,7 @@ These behaviors were verified against live Spotify responses. Do not re-introduc
 
 ## Code & Testing Conventions
 
-* **No TDZ bugs in React components:** Keep declarations strictly ordered (hooks/state before derived values and callbacks referencing them). Splitting oversized components per [REFACTOR_PLAN.md](REFACTOR_PLAN.md) is the long-term fix.
+* **No TDZ bugs in React components:** Keep declarations strictly ordered (hooks/state before derived values and callbacks referencing them) and keep components small and focused.
 * **No nested interactive elements:** Never place a `<button>` inside a `<button>` (use a wrapper `<div>` with sibling buttons, e.g., track play + queue button).
 * **Preserve smooth transitions:** Do not unmount animated overlays/cues immediately on hide (e.g., `UpNextCue` holds the last displayed track while `.is-visible` fades out).
 * **Guest isolation:** `/guest` and `/api/guest/*` must remain strictly read + queue-only — never expose playback, skip, seek, volume, playlist hijack, or auth controls to guest endpoints or UI.

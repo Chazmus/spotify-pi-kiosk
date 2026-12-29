@@ -118,7 +118,6 @@ See [`.env.example`](.env.example) for the full template.
 ## Project Docs
 
 * [AGENTS.md](AGENTS.md) — Engineering conventions, styling contract, and Spotify 2026 API gotchas
-* [REFACTOR_PLAN.md](REFACTOR_PLAN.md) — Completed phased refactor plan (modular frontend, design tokens, and backend routes)
 
 ## License
 
