@@ -43,22 +43,33 @@ import {
   usePrefersVirtualKeyboard,
   VirtualKeyboard
 } from "./virtualKeyboard.jsx";
-import { readDemoMode } from "./demoMode.js";
+import { readDemoMode } from "./lib/demoMode.js";
+import { api } from "./lib/api.js";
+import { demoCommand, demoConfig, demoDetail, demoHome, demoQueue } from "./lib/demoData.js";
+import { artists, contextName, formatMs, largestImage, readableType } from "./lib/format.js";
+import {
+  applyPlayerOptimistic,
+  nextRepeat,
+  normalizeQueueEntries,
+  shouldOpenNowPlaying,
+  shouldShowUpNext
+} from "./lib/playerState.js";
+import { usePageTransition } from "./hooks/usePageTransition.js";
+import { usePlayer } from "./hooks/usePlayer.js";
+import { useProgress } from "./hooks/useProgress.js";
+import { useScrollGestures } from "./hooks/useScrollGestures.js";
+import { useToast } from "./hooks/useToast.js";
+import { useWakeLock } from "./hooks/useWakeLock.js";
 import { GuestApp } from "./guestApp.jsx";
 
 export function isGuestPath(pathname = window.location.pathname) {
   return pathname === "/guest" || pathname.startsWith("/guest/");
 }
 
-const REFRESH_PLAYING_MS = 5000;
-const REFRESH_IDLE_MS = 10000;
-const PROGRESS_DRIFT_MS = 2500;
 const BROWSE_TIMEOUT_MS = 30000;
 const NOW_FOCUS_TIMEOUT_MS = 15000;
 const DEVICE_HINT_INITIAL_MS = 10000;
 const DEVICE_HINT_VISIBLE_MS = 14000;
-const UP_NEXT_WINDOW_MS = 15000;
-const UP_NEXT_MIN_DURATION_MS = 30000;
 const DIM_TIMEOUT_MS = 120000;
 const BLACK_TIMEOUT_MS = 600000;
 const INTERACT_MOVE_THROTTLE_MS = 400;
@@ -71,7 +82,6 @@ export function App() {
   );
   const isDemo = demoMode !== null;
   const [config, setConfig] = useState(null);
-  const [player, setPlayer] = useState(null);
   const [view, setView] = useState("library");
   const [query, setQuery] = useState("");
   const [home, setHome] = useState(null);
@@ -85,16 +95,41 @@ export function App() {
   const [queueRefreshTick, setQueueRefreshTick] = useState(0);
   const [radioLoading, setRadioLoading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { error, showError, clearError } = useErrorToast();
-  const { notice: guestNotice, showNotice: showGuestNotice, clearNotice: clearGuestNotice } = useGuestNotice();
   const [lastInteraction, setLastInteraction] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
-  const playerRefreshId = useRef(0);
-  const refreshTimersRef = useRef([]);
+  const { toast: errorToast, showToast: showErrorToast, clearToast: clearError } = useToast({
+    errorDurationMs: 8000,
+    dedupeWindowMs: 8000
+  });
+  const { toast: noticeToast, showToast: showNoticeToast, clearToast: clearGuestNotice } = useToast({
+    durationMs: 4500
+  });
+  const showError = useCallback((message) => showErrorToast(message, "error"), [showErrorToast]);
+  const showGuestNotice = useCallback((message) => showNoticeToast(message, "notice"), [showNoticeToast]);
   const radioQueueTimerRef = useRef(null);
-  const lastPlaybackAtRef = useRef(0);
   const lastHomeLoadRef = useRef(0);
   const wasPlayingRef = useRef(false);
+  const lastInteractMove = useRef(0);
+
+  const handleQueueRefresh = useCallback(() => {
+    setQueueRefreshTick((tick) => tick + 1);
+  }, []);
+
+  const handleShowNow = useCallback(() => {
+    setView("now");
+    setLastInteraction(Date.now());
+  }, []);
+
+  const { player, setPlayer, schedulePlayerRefresh } = usePlayer({
+    isDemo,
+    demoMode,
+    onConfig: setConfig,
+    onError: showError,
+    onClearError: clearError,
+    onGuestNotice: showGuestNotice,
+    onQueueRefresh: handleQueueRefresh,
+    onShowNow: handleShowNow
+  });
 
   const item = player?.item || null;
   const albumImage = largestImage(item?.album?.images || item?.images || []);
@@ -109,43 +144,8 @@ export function App() {
   const blackedOut = inactiveAudio && idleFor > BLACK_TIMEOUT_MS;
   const dimmed = inactiveAudio && idleFor > DIM_TIMEOUT_MS;
 
-  const cancelScheduledRefreshes = useCallback(() => {
-    refreshTimersRef.current.forEach((timer) => clearTimeout(timer));
-    refreshTimersRef.current = [];
-  }, []);
-
-  const refreshPlayer = useCallback(async (syncEpoch) => {
-    if (isDemo) return;
-    const requestId = syncEpoch ?? ++playerRefreshId.current;
-    try {
-      const state = await api("/api/player/state");
-      if (requestId !== playerRefreshId.current) return;
-      setPlayer((current) => {
-        const next = mergePlayerState(current, state, lastPlaybackAtRef.current);
-        if (next?.item || next?.is_playing) {
-          lastPlaybackAtRef.current = Date.now();
-        }
-        return next;
-      });
-      clearError();
-    } catch (apiError) {
-      if (requestId !== playerRefreshId.current) return;
-      showError(apiError.message);
-    }
-  }, [clearError, isDemo, showError]);
-
-  const schedulePlayerRefresh = useCallback((delays = [0]) => {
-    if (isDemo) return;
-    cancelScheduledRefreshes();
-    const syncEpoch = ++playerRefreshId.current;
-    delays.forEach((delay) => {
-      const timer = setTimeout(() => {
-        refreshTimersRef.current = refreshTimersRef.current.filter((id) => id !== timer);
-        refreshPlayer(syncEpoch);
-      }, delay);
-      refreshTimersRef.current.push(timer);
-    });
-  }, [cancelScheduledRefreshes, isDemo, refreshPlayer]);
+  useWakeLock(isPlaying && !blackedOut);
+  useScrollGestures();
 
   const loadHome = useCallback(async ({ force = false } = {}) => {
     if (!config?.authenticated || isDemo) return;
@@ -164,153 +164,16 @@ export function App() {
   }, [clearError, config?.authenticated, home, isDemo, showError]);
 
   useEffect(() => {
-    if (isDemo) {
-      setConfig({
-        configured: true,
-        authenticated: true,
-        deviceName: "Demo Pi",
-        deviceHint: { enabled: true, intervalMs: 300000 },
-        guest: {
-          enabled: true,
-          url: "http://192.168.0.174:4928/guest",
-          rateLimitMax: 3,
-          rateLimitWindowMs: 600000
-        },
-        radio: {
-          enabled: true,
-          authorized: true
-        }
-      });
-      setHome(demoHome());
-      setPlayer(demoMode === "now" ? demoPlayer() : null);
-      setView(demoMode === "now" ? "now" : "library");
-      return;
-    }
-    api("/api/config").then(setConfig).catch((apiError) => showError(apiError.message));
-    refreshPlayer();
-  }, [demoMode, isDemo, refreshPlayer, showError]);
+    if (!isDemo) return;
+    setConfig(demoConfig());
+    setHome(demoHome());
+    setView(demoMode === "now" ? "now" : "library");
+  }, [demoMode, isDemo]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    const interval = setInterval(
-      refreshPlayer,
-      isPlaying ? REFRESH_PLAYING_MS : REFRESH_IDLE_MS
-    );
-    return () => clearInterval(interval);
-  }, [isPlaying, refreshPlayer]);
-
-  useEffect(() => {
-    if (!isPlaying || blackedOut || typeof navigator === "undefined" || !navigator.wakeLock) {
-      return undefined;
-    }
-    let sentinel = null;
-    let cancelled = false;
-
-    const acquire = async () => {
-      try {
-        const lock = await navigator.wakeLock.request("screen");
-        if (cancelled) {
-          await lock.release();
-          return;
-        }
-        sentinel = lock;
-      } catch (_error) {
-        // Wake Lock may be unavailable (e.g., insecure context or battery saver).
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible" && (!sentinel || sentinel.released)) {
-        acquire();
-      }
-    };
-
-    acquire();
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", handleVisibility);
-      if (sentinel && !sentinel.released) {
-        sentinel.release().catch(() => {});
-      }
-    };
-  }, [blackedOut, isPlaying]);
-
-  useEffect(() => {
-    if (isDemo) return undefined;
-    const source = new EventSource("/api/events");
-    const refreshFromSpotify = (delays = [600, 1800]) =>
-      schedulePlayerRefresh(delays);
-    const refreshFromLocalPlayer = (event) => {
-      let payload = null;
-      try {
-        payload = JSON.parse(event.data)?.payload || null;
-      } catch (_error) {
-        payload = null;
-      }
-      setPlayer((current) => {
-        const hinted = applyLocalPlayerHint(current, payload);
-        if (hinted?.item || hinted?.is_playing) {
-          lastPlaybackAtRef.current = Date.now();
-        }
-        return hinted;
-      });
-      if (localPlayerShouldShowNow(payload)) {
-        setView("now");
-        setLastInteraction(Date.now());
-      }
-      refreshFromSpotify(localPlayerRefreshDelays(payload));
-    };
-    source.addEventListener("connect-device", refreshFromLocalPlayer);
-    source.addEventListener("raspotify", refreshFromLocalPlayer);
-    source.addEventListener("player-state", (event) => {
-      try {
-        const state = JSON.parse(event.data)?.payload ?? null;
-        setPlayer((current) => {
-          const next = mergePlayerState(current, state, lastPlaybackAtRef.current);
-          if (next?.item || next?.is_playing) {
-            lastPlaybackAtRef.current = Date.now();
-          }
-          return next;
-        });
-        if (state?.item || state?.is_playing) {
-          setView("now");
-          setLastInteraction(Date.now());
-        }
-      } catch (_error) {
-      }
-    });
-    source.addEventListener("player-command", () => refreshFromSpotify([400, 1200]));
-    source.addEventListener("guest-queue", (event) => {
-      let payload = null;
-      try {
-        payload = JSON.parse(event.data)?.payload || null;
-      } catch (_error) {
-        payload = null;
-      }
-      const who = payload?.requestedBy || "Guest";
-      const trackName = payload?.trackName || "";
-      showGuestNotice(
-        trackName ? `${who} queued ${trackName}` : `${who} added a song to the queue`
-      );
-      setQueueRefreshTick((tick) => tick + 1);
-      refreshFromSpotify([500, 1800]);
-    });
-    source.addEventListener("auth", () => {
-      api("/api/config").then(setConfig).catch(() => {});
-      refreshFromSpotify();
-    });
-    source.onerror = () => refreshFromSpotify([800, 2000]);
-    return () => {
-      cancelScheduledRefreshes();
-      source.close();
-    };
-  }, [cancelScheduledRefreshes, isDemo, schedulePlayerRefresh, showGuestNotice]);
 
   useEffect(() => {
     if (view === "library") loadHome();
@@ -338,8 +201,6 @@ export function App() {
     wasPlayingRef.current = isPlaying;
   }, [isPlaying, view]);
 
-  useScrollGestures();
-
   const interact = useCallback(() => setLastInteraction(Date.now()), []);
 
   const openGuestQr = useCallback(() => {
@@ -353,7 +214,6 @@ export function App() {
     setGuestQrOpen(false);
   }, [interact]);
 
-  const lastInteractMove = useRef(0);
   const interactOnMove = useCallback(() => {
     const t = Date.now();
     if (t - lastInteractMove.current < INTERACT_MOVE_THROTTLE_MS) return;
@@ -720,10 +580,10 @@ export function App() {
           }
         />
       ) : null}
-      {error ? (
-        <Toast message={error} tone="error" onDismiss={clearError} />
-      ) : guestNotice ? (
-        <Toast message={guestNotice} tone="notice" onDismiss={clearGuestNotice} />
+      {errorToast ? (
+        <Toast message={errorToast.message} tone="error" onDismiss={clearError} />
+      ) : noticeToast ? (
+        <Toast message={noticeToast.message} tone="notice" onDismiss={clearGuestNotice} />
       ) : null}
       {loading ? <Loader2 className="spinner" size={20} /> : null}
 
@@ -796,27 +656,6 @@ export function App() {
   );
 }
 
-function useGuestNotice() {
-  const [notice, setNotice] = useState("");
-  const dismissTimer = useRef(null);
-
-  const clearNotice = useCallback(() => {
-    clearTimeout(dismissTimer.current);
-    setNotice("");
-  }, []);
-
-  const showNotice = useCallback((message) => {
-    if (!message) return;
-    setNotice(message);
-    clearTimeout(dismissTimer.current);
-    dismissTimer.current = setTimeout(() => setNotice(""), 4500);
-  }, []);
-
-  useEffect(() => () => clearTimeout(dismissTimer.current), []);
-
-  return { notice, showNotice, clearNotice };
-}
-
 function GuestQrOverlay({ url, deviceName, onClose }) {
   return (
     <Overlay
@@ -854,63 +693,8 @@ function GuestQrOverlay({ url, deviceName, onClose }) {
   );
 }
 
-function useErrorToast() {
-  const [error, setError] = useState("");
-  const dismissTimer = useRef(null);
-  const lastShownRef = useRef({ message: "", at: 0 });
-
-  const clearError = useCallback(() => {
-    clearTimeout(dismissTimer.current);
-    setError("");
-  }, []);
-
-  const showError = useCallback((message) => {
-    if (!message) return;
-    const now = Date.now();
-    if (
-      message === lastShownRef.current.message &&
-      now - lastShownRef.current.at < 8000
-    ) {
-      return;
-    }
-    lastShownRef.current = { message, at: now };
-    setError(message);
-    clearTimeout(dismissTimer.current);
-    dismissTimer.current = setTimeout(() => setError(""), 8000);
-  }, []);
-
-  useEffect(() => () => clearTimeout(dismissTimer.current), []);
-
-  return { error, showError, clearError };
-}
-
 function PageLayer({ transition, children }) {
   return <div className={`pageLayer pageLayer--${transition}`}>{children}</div>;
-}
-
-function usePageTransition(view) {
-  const prevViewRef = useRef(view);
-  const [transition, setTransition] = useState("fade");
-
-  useLayoutEffect(() => {
-    const prev = prevViewRef.current;
-    if (prev !== view) {
-      setTransition(pageTransitionName(prev, view));
-      prevViewRef.current = view;
-    }
-  }, [view]);
-
-  return transition;
-}
-
-function pageTransitionName(from, to) {
-  if (to === "detail") return "from-right";
-  if (from === "detail") return "from-left";
-  if (from === "library" && to === "playlists") return "from-right";
-  if (from === "playlists" && to === "library") return "from-left";
-  if (to === "now") return "from-bottom";
-  if (from === "now") return "from-top";
-  return "fade";
 }
 
 function SideControls({
@@ -1131,19 +915,6 @@ function QueueOverlay({ open, items, onClose, onPlayTrack }) {
       </aside>
     </Overlay>
   );
-}
-
-function normalizeQueueEntries(data, currentId) {
-  const seen = new Set();
-  const items = [];
-  for (const track of data?.queue || []) {
-    if (!track?.id || seen.has(track.id)) continue;
-    if (currentId && track.id === currentId) continue;
-    seen.add(track.id);
-    items.push(track);
-    if (items.length >= 15) break;
-  }
-  return items;
 }
 
 function NowPlaying({
@@ -1526,25 +1297,6 @@ function NowPlaying({
       </div>
     </section>
   );
-}
-
-export function shouldShowUpNext({
-  focusActive,
-  isPlaying,
-  repeat,
-  deviceHintVisible,
-  nextTrack,
-  duration,
-  progress
-}) {
-  if (!focusActive || !isPlaying || repeat === "track" || deviceHintVisible || !nextTrack) {
-    return false;
-  }
-  if (!Number.isFinite(duration) || duration < UP_NEXT_MIN_DURATION_MS) {
-    return false;
-  }
-  const remaining = Math.max(0, duration - Math.max(0, Number(progress) || 0));
-  return remaining <= UP_NEXT_WINDOW_MS;
 }
 
 export function UpNextCue({ track, visible }) {
@@ -2036,555 +1788,6 @@ function buildSections(home, searchResults, { onOpenAllPlaylists } = {}) {
 function addSection(sections, title, items = [], options = {}) {
   const cleaned = items?.filter(Boolean) || [];
   if (cleaned.length) sections.push({ title, items: cleaned, ...options });
-}
-
-async function api(url, options = {}) {
-  const response = await fetch(url, {
-    headers: options.body ? { "Content-Type": "application/json" } : undefined,
-    ...options
-  });
-  const text = await response.text();
-  const json = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new Error(json?.error || response.statusText);
-  return json;
-}
-
-const SCROLL_GESTURE_LOCK_PX = 10;
-const SCROLL_AXIS_DOMINANCE = 1.2;
-const VERTICAL_SCROLL_SELECTOR = ".libraryScroll, .detail, .queueDrawerList";
-
-function useScrollGestures() {
-  useEffect(() => {
-    let gesture = null;
-    let suppressClickUntil = 0;
-
-    const findVerticalScroller = (target) => target.closest(VERTICAL_SCROLL_SELECTOR);
-    const findHorizontalScroller = (target) => target.closest('[data-scroll="x"]');
-
-    const releaseGesture = (event) => {
-      if (!gesture || event.pointerId !== gesture.pointerId) return;
-      if (gesture.captured && gesture.activeScroller) {
-        try {
-          gesture.activeScroller.releasePointerCapture(event.pointerId);
-        } catch (_error) {
-        }
-      }
-      gesture = null;
-    };
-
-    const onPointerDown = (event) => {
-      if (event.button > 0) return;
-      const verticalScroller = findVerticalScroller(event.target);
-      if (!verticalScroller) return;
-      const horizontalScroller = findHorizontalScroller(event.target);
-      gesture = {
-        pointerId: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        verticalScroller,
-        horizontalScroller,
-        verticalTop: verticalScroller.scrollTop,
-        horizontalLeft: horizontalScroller?.scrollLeft ?? 0,
-        mode: null,
-        activeScroller: null,
-        captured: false,
-        moved: false
-      };
-    };
-
-    const onPointerMove = (event) => {
-      if (!gesture || event.pointerId !== gesture.pointerId) return;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-
-      if (!gesture.mode) {
-        if (Math.hypot(dx, dy) < SCROLL_GESTURE_LOCK_PX) return;
-        if (Math.abs(dy) >= Math.abs(dx) * SCROLL_AXIS_DOMINANCE) {
-          gesture.mode = "vertical";
-          gesture.activeScroller = gesture.verticalScroller;
-        } else if (gesture.horizontalScroller && Math.abs(dx) >= Math.abs(dy) * SCROLL_AXIS_DOMINANCE) {
-          gesture.mode = "horizontal";
-          gesture.activeScroller = gesture.horizontalScroller;
-        } else {
-          return;
-        }
-        try {
-          gesture.activeScroller.setPointerCapture(event.pointerId);
-          gesture.captured = true;
-        } catch (_error) {
-        }
-      }
-
-      gesture.moved = true;
-      if (gesture.mode === "vertical") {
-        gesture.verticalScroller.scrollTop = gesture.verticalTop - dy;
-        event.preventDefault();
-        return;
-      }
-      if (gesture.mode === "horizontal") {
-        gesture.horizontalScroller.scrollLeft = gesture.horizontalLeft - dx;
-        event.preventDefault();
-      }
-    };
-
-    const finish = (event) => {
-      if (!gesture || event.pointerId !== gesture.pointerId) return;
-      if (gesture.moved) suppressClickUntil = Date.now() + 120;
-      releaseGesture(event);
-    };
-
-    const onClick = (event) => {
-      if (Date.now() > suppressClickUntil) return;
-      if (event.target.closest(".tile, .trackRow, .queueRow, button, a")) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-
-    const onWheel = (event) => {
-      const horizontalScroller = findHorizontalScroller(event.target);
-      if (!horizontalScroller) return;
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-        horizontalScroller.scrollLeft += event.deltaX;
-        event.preventDefault();
-      }
-    };
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("pointermove", onPointerMove, { passive: false });
-    document.addEventListener("pointercancel", finish);
-    document.addEventListener("pointerup", finish);
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("pointercancel", finish);
-      document.removeEventListener("pointerup", finish);
-      document.removeEventListener("click", onClick, true);
-      document.removeEventListener("wheel", onWheel, true);
-    };
-  }, []);
-}
-
-function useProgress(player, now) {
-  const baseRef = useRef(0);
-  const anchorRef = useRef(Date.now());
-  const trackIdRef = useRef(null);
-  const playingRef = useRef(false);
-
-  const serverProgress = player?.progress_ms ?? 0;
-  const trackId = player?.item?.id ?? null;
-  const playing = Boolean(player?.is_playing);
-
-  useLayoutEffect(() => {
-    if (trackId !== trackIdRef.current) {
-      trackIdRef.current = trackId;
-      baseRef.current = serverProgress;
-      anchorRef.current = Date.now();
-      playingRef.current = playing;
-      return;
-    }
-
-    if (playing !== playingRef.current) {
-      playingRef.current = playing;
-      baseRef.current = serverProgress;
-      anchorRef.current = Date.now();
-      return;
-    }
-
-    if (!playing) {
-      baseRef.current = serverProgress;
-      return;
-    }
-
-    const estimated = baseRef.current + (Date.now() - anchorRef.current);
-    if (Math.abs(serverProgress - estimated) >= PROGRESS_DRIFT_MS) {
-      baseRef.current = serverProgress;
-      anchorRef.current = Date.now();
-    }
-  }, [trackId, playing, serverProgress]);
-
-  if (!playing) return serverProgress;
-  return baseRef.current + (now - anchorRef.current);
-}
-
-function largestImage(images) {
-  return [...(images || [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0] || null;
-}
-
-function artists(item) {
-  return item?.artists?.map((a) => a.name).join(", ") || "";
-}
-
-function readableType(item) {
-  if (!item) return "";
-  return item.type ? item.type[0].toUpperCase() + item.type.slice(1) : "";
-}
-
-function contextName(player, item) {
-  if (player?.context_label?.name) {
-    return player.context_label;
-  }
-
-  const type = readableContextType(player?.context?.type);
-  if (type === "album" && item?.album?.name) {
-    return { type: "album", name: item.album.name };
-  }
-  if (type === "artist") {
-    const name = artists(item);
-    if (name) return { type: "artist", name };
-  }
-  if (type === "playlist") {
-    return { type: "playlist", name: "Playlist" };
-  }
-  if (type === "podcast") {
-    return { type: "podcast", name: item?.name || "Podcast" };
-  }
-  if (type === "your library") {
-    return { type: "your library", name: "Liked Songs" };
-  }
-
-  return { type: type || "Spotify", name: player?.device?.name || "Spotify" };
-}
-
-function readableContextType(type) {
-  if (type === "playlist_v2") return "playlist";
-  if (type === "show") return "podcast";
-  if (type === "collection") return "your library";
-  return type || "Spotify";
-}
-
-function formatMs(ms = 0) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = String(total % 60).padStart(2, "0");
-  return `${minutes}:${seconds}`;
-}
-
-function nextRepeat(state) {
-  if (state === "off") return "context";
-  if (state === "context") return "track";
-  return "off";
-}
-
-function shouldOpenNowPlaying(url) {
-  return url.includes("/play") && !url.includes("/pause");
-}
-
-function localPlayerRefreshDelays(payload) {
-  const name = payload?.PLAYER_EVENT;
-  if (name === "changed" || name === "change" || name === "track_changed") {
-    return [400, 1200, 2500];
-  }
-  if (name === "playing" || name === "paused" || name === "stopped" || name === "start" || name === "stop") {
-    return [500, 1500];
-  }
-  return [700, 1800];
-}
-
-function localPlayerShouldShowNow(payload) {
-  const name = payload?.PLAYER_EVENT;
-  return (
-    name === "playing" ||
-    name === "start" ||
-    name === "started" ||
-    name === "changed" ||
-    name === "change" ||
-    name === "track_changed" ||
-    name === "preloading"
-  );
-}
-
-function applyLocalPlayerHint(player, payload) {
-  const event = payload?.PLAYER_EVENT;
-  if (!event) return player;
-
-  const base = player
-    ? {
-        ...player,
-        item: player.item ? { ...player.item } : player.item,
-        device: player.device ? { ...player.device } : player.device
-      }
-    : {
-        is_playing: false,
-        progress_ms: 0,
-        item: null,
-        shuffle_state: false,
-        repeat_state: "off"
-      };
-
-  const positionMs = Number(payload.POSITION_MS);
-  const progress_ms = Number.isFinite(positionMs) ? positionMs : base.progress_ms || 0;
-
-  if (event === "playing" || event === "start" || event === "started") {
-    return { ...base, is_playing: true, progress_ms };
-  }
-  if (event === "paused" || event === "pause") {
-    return { ...base, is_playing: false, progress_ms };
-  }
-  if (event === "stopped" || event === "stop") {
-    return { ...base, is_playing: false, progress_ms };
-  }
-  if (event === "changed" || event === "change" || event === "track_changed" || event === "preloading") {
-    return { ...base, is_playing: true, progress_ms };
-  }
-  if (event === "volume_set") {
-    const volume = Number(payload.VOLUME);
-    if (!Number.isFinite(volume) || !base.device) return base;
-    return {
-      ...base,
-      device: { ...base.device, volume_percent: Math.max(0, Math.min(100, volume)) }
-    };
-  }
-  return base;
-}
-
-function mergePlayerState(current, incoming, lastPlaybackAt) {
-  if (incoming?.item) return incoming;
-  if (incoming?.is_playing) return incoming;
-  const graceMs = 8000;
-  if (current?.item && Date.now() - lastPlaybackAt < graceMs) {
-    return current;
-  }
-  return incoming;
-}
-
-function applyPlayerOptimistic(player, url, body) {
-  if (!player) return player;
-  const next = { ...player, device: player.device ? { ...player.device } : undefined };
-
-  if (url.includes("/pause")) {
-    next.is_playing = false;
-    return next;
-  }
-  if (url.includes("/play") && !url.includes("/pause")) {
-    next.is_playing = true;
-    return next;
-  }
-  if (url.includes("/shuffle")) {
-    next.shuffle_state = Boolean(body?.state);
-    return next;
-  }
-  if (url.includes("/repeat")) {
-    next.repeat_state = body?.state || "off";
-    return next;
-  }
-  if (url.includes("/seek")) {
-    next.progress_ms = Number(body?.positionMs) || 0;
-    return next;
-  }
-  if (url.includes("/volume") && next.device) {
-    next.device.volume_percent = safeVolumePercent(body?.percent);
-    return next;
-  }
-  return next;
-}
-
-function safeVolumePercent(value) {
-  const int = Number(value);
-  if (!Number.isFinite(int)) return 50;
-  return Math.max(0, Math.min(100, Math.round(int)));
-}
-
-function demoCommand(current, url, body) {
-  const base = { ...demoPlayer(), ...current };
-  if (url.includes("/pause")) return { ...base, is_playing: false };
-  if (url.includes("/play") && body?.uri) {
-    const track = findDemoTrackByUri(body.uri);
-    return { ...base, item: track, is_playing: true };
-  }
-  if (url.includes("/play") && !url.includes("/pause")) return { ...base, is_playing: true };
-  if (url.includes("/shuffle")) return { ...base, shuffle_state: Boolean(body?.state) };
-  if (url.includes("/repeat")) {
-    return { ...base, repeat_state: body?.state || nextRepeat(base.repeat_state || "off") };
-  }
-  if (url.includes("/seek")) return { ...base, progress_ms: Number(body?.positionMs) || 0 };
-  if (url.includes("/volume")) {
-    return {
-      ...base,
-      device: { ...base.device, volume_percent: safeVolumePercent(body?.percent) }
-    };
-  }
-  return base;
-}
-
-function findDemoTrackByUri(uri) {
-  const tracks = [demoPlayer().item, ...demoQueue(null)];
-  return tracks.find((track) => track.uri === uri) || demoPlayer().item;
-}
-
-function demoDetail(kind, id) {
-  if (kind === "artists") return demoArtistDetail(id);
-  if (kind === "albums") return demoAlbumDetail(id);
-  if (kind === "playlists") {
-    const playlist =
-      demoHome().playlists.items.find((item) => item.id === id) ||
-      demoHome().playlists.items[0];
-    return {
-      ...playlist,
-      tracks: { items: demoQueue(null).map((track) => ({ track })) }
-    };
-  }
-  return demoArtistDetail(id);
-}
-
-function demoAlbumItem(id, name, artist, year, colors) {
-  return {
-    id,
-    name,
-    type: "album",
-    uri: `spotify:album:${id}`,
-    release_date: year,
-    artists: [{ name: artist }],
-    images: [demoImage(name, colors)]
-  };
-}
-
-function demoArtistDetail(id) {
-  const artist =
-    demoHome().topArtists.items.find((item) => item.id === id) ||
-    demoArtist("artist-2", "Frank Sinatra", ["#091821", "#b08148", "#221927"]);
-  const artistName = artist.name;
-  const albums = [
-    demoAlbumItem("album-cycles", "Cycles", artistName, "1968", ["#051b24", "#b4834f", "#22192a"]),
-    demoAlbumItem("album-dream", "Dream", artistName, "1999", ["#142830", "#6a9ab0", "#ddd5c8"]),
-    demoAlbumItem("album-pretty", "Pretty World", artistName, "2000", ["#1a3a52", "#8cb4d8", "#f0e6d8"])
-  ];
-  const topTracks = [
-    demoTrack("sinatra-1", "My Way Of Life", artistName, "Cycles", "1968", ["#051b24", "#b4834f", "#22192a"]),
-    demoTrack("sinatra-2", "Fly Me To The Moon", artistName, "It Might as Well Be Swing", "1964", ["#1a2744", "#c9a24d", "#22192a"]),
-    demoTrack("sinatra-3", "The Way You Look Tonight", artistName, "Sinatra Sings...", "1962", ["#241018", "#9d7d5c", "#e8dfd0"])
-  ];
-  return {
-    ...artist,
-    genres: ["jazz", "vocal jazz", "swing"],
-    albums,
-    topTracks
-  };
-}
-
-function demoAlbumDetail(id) {
-  const artistDetail = demoArtistDetail("artist-2");
-  const album = artistDetail.albums.find((item) => item.id === id) || artistDetail.albums[0];
-  const tracks = artistDetail.topTracks.map((track) => ({
-    ...track,
-    album: { name: album.name, images: album.images }
-  }));
-  return { ...album, tracks: { items: tracks } };
-}
-
-function demoQueue(currentId) {
-  const tracks = [
-    demoTrack("q1", "Wave", "Lisa Ono", "Pretty World", "2000", ["#1a3a52", "#8cb4d8", "#f0e6d8"]),
-    demoTrack("q2", "Dindi", "Lisa Ono", "Pretty World", "2000", ["#2a1f3d", "#9a7ab8", "#e8dfd0"]),
-    demoTrack("q3", "Tea for Two", "Lisa Ono", "Dream", "1999", ["#142830", "#6a9ab0", "#ddd5c8"]),
-    demoTrack("q4", "Sway", "Lisa Ono", "Dream", "1999", ["#301820", "#c07070", "#efe8dc"])
-  ];
-  return tracks.filter((track) => track.id !== currentId);
-}
-
-function demoPlayer() {
-  const artistColors = ["#091821", "#b08148", "#221927"];
-  return {
-    is_playing: true,
-    progress_ms: 174000,
-    shuffle_state: true,
-    repeat_state: "off",
-    context: { type: "playlist", uri: "spotify:playlist:demo-jazz" },
-    context_label: { type: "playlist", name: "Late Night Jazz" },
-    device: { name: "Demo Pi", volume_percent: 68 },
-    item: {
-      ...demoTrack("demo-way", "My Way Of Life", "Frank Sinatra", "Cycles", "1968", ["#051b24", "#b4834f", "#22192a"]),
-      saved: false,
-      artists: [{
-        name: "Frank Sinatra",
-        images: [demoImage("Frank Sinatra", artistColors)]
-      }]
-    }
-  };
-}
-
-function demoHome() {
-  const owner = "MostOriginalIGN";
-  const playlists = [
-    demoPlaylist("playlist-chill", "Chill Vibes", owner, ["#2a3d5c", "#6b8cae", "#d4e4f0"]),
-    demoPlaylist("playlist-late-night", "Late Night Jazz", owner, ["#1a1a2e", "#16213e", "#0f3460"]),
-    demoPlaylist("playlist-favorites", "Favorites", owner, ["#3d2c29", "#7d5a50", "#c9a88c"]),
-    demoPlaylist("playlist-road-trip", "Road Trip", owner, ["#2d5016", "#7cb342", "#fff59d"]),
-    demoPlaylist("playlist-workout", "Workout Mix", owner, ["#1a1a1a", "#e53935", "#ff7043"])
-  ];
-  const recentTracks = [
-    demoRecent("recent-1", "Vacations", "Next Exit", "Changes", "2024", ["#bad5d8", "#6c422c", "#141216"]),
-    demoRecent("recent-2", "Laufey", "From The Start", "Bewitched", "2023", ["#ead0b0", "#45312b", "#111"]),
-    demoRecent("recent-3", "The Marias", "No One Noticed", "Submarine", "2024", ["#95b6e9", "#231b2c", "#eef2d9"]),
-    demoRecent("recent-4", "Bryant Barnes", "Adore You", "Vanity", "2024", ["#1c1b1c", "#785c47", "#cbbda6"]),
-    demoRecent("recent-5", "beabadoobee", "Beaches", "This Is How Tomorrow Moves", "2024", ["#c7e4ef", "#5f7a84", "#f4f0d7"])
-  ];
-  const topTracks = [
-    demoTrack("top-1", "Discover Weekly", "Spotify", "Your shortcut to hidden gems", "2026", ["#ff543d", "#111", "#a25bfd"]),
-    demoTrack("top-2", "Daily Mix 01", "Bryant Barnes, Rocco", "Made For", "2026", ["#262018", "#6a795d", "#32e7d3"]),
-    demoTrack("top-3", "Daily Mix 02", "d4vd, The Marias", "Made For", "2026", ["#f4f2e6", "#252a22", "#d7ff42"]),
-    demoTrack("top-4", "Daily Mix 03", "LE SSERAFIM, NMIXX", "Made For", "2026", ["#cfedf2", "#ff523d", "#8bcae1"]),
-    demoTrack("top-5", "Daily Mix 04", "Anthony Lazaro, Laufey", "Made For", "2026", ["#171717", "#db8bb8", "#efefef"])
-  ];
-  const artistsList = [
-    demoArtist("artist-1", "Laufey", ["#a78be4", "#2b2541", "#f1d1b6"]),
-    demoArtist("artist-2", "Frank Sinatra", ["#091821", "#b08148", "#221927"]),
-    demoArtist("artist-3", "The Marias", ["#a8d1df", "#1f2630", "#f4e8d6"]),
-    demoArtist("artist-4", "KATSEYE", ["#3450c9", "#f5d09b", "#111"])
-  ];
-  return {
-    playlists: { items: playlists },
-    recent: { items: recentTracks },
-    topTracks: { items: topTracks },
-    topArtists: { items: artistsList }
-  };
-}
-
-function demoRecent(id, artist, name, album, year, colors) {
-  return { played_at: id, track: demoTrack(id, name, artist, album, year, colors) };
-}
-
-function demoTrack(id, name, artist, album, year, colors) {
-  return {
-    id, name, type: "track",
-    uri: `spotify:track:${id}`,
-    duration_ms: 187000,
-    artists: [{ name: artist }],
-    album: { name: album, release_date: year, images: [demoImage(name, colors)] }
-  };
-}
-
-function demoPlaylist(id, name, owner, colors) {
-  return {
-    id, name, type: "playlist",
-    uri: `spotify:playlist:${id}`,
-    owner: { display_name: owner },
-    images: [demoImage(name, colors)]
-  };
-}
-
-function demoArtist(id, name, colors) {
-  return {
-    id, name, type: "artist",
-    uri: `spotify:artist:${id}`,
-    images: [demoImage(name, colors)]
-  };
-}
-
-function demoImage(label, [a, b, c]) {
-  const short = label.split(" ").slice(0, 2).join(" ");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset=".55" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="236" cy="58" r="74" fill="rgba(255,255,255,.1)"/><circle cx="62" cy="236" r="88" fill="rgba(0,0,0,.14)"/><text x="22" y="248" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="white">${escapeSvg(short)}</text></svg>`;
-  return {
-    url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-    width: 300, height: 300
-  };
-}
-
-function escapeSvg(value) {
-  return value.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&apos;"
-  })[char]);
 }
 
 const rootElement = document.getElementById("root");

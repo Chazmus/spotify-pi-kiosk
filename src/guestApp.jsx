@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Disc3, Loader2, Plus, Search, X } from "lucide-react";
 import { Toast } from "./components/Toast.jsx";
 import { TrackRow } from "./components/TrackRow.jsx";
+import { useToast } from "./hooks/useToast.js";
+import { api } from "./lib/api.js";
+import { formatMs, formatShortWait } from "./lib/format.js";
 
 const GUEST_ID_STORAGE_KEY = "jukebox_guest_id";
 const GUEST_NAME_STORAGE_KEY = "jukebox_guest_name";
@@ -19,18 +22,11 @@ export function GuestApp() {
   const [searching, setSearching] = useState(false);
   const [queueingUri, setQueueingUri] = useState("");
   const [queuedUris, setQueuedUris] = useState(() => new Set());
-  const [notice, setNotice] = useState(null);
+  const { toast: notice, showToast: showNotice, clearToast: clearNotice } = useToast({
+    durationMs: 4000,
+    errorDurationMs: 6000
+  });
   const searchSeqRef = useRef(0);
-  const noticeTimerRef = useRef(null);
-
-  const showNotice = useCallback((text, tone = "info") => {
-    if (!text) return;
-    clearTimeout(noticeTimerRef.current);
-    setNotice({ text, tone });
-    noticeTimerRef.current = setTimeout(() => setNotice(null), tone === "error" ? 6000 : 4000);
-  }, []);
-
-  useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
 
   const guestHeaders = useCallback(() => ({
     "X-Guest-Id": guestId
@@ -38,7 +34,7 @@ export function GuestApp() {
 
   const refreshStatus = useCallback(async () => {
     try {
-      const data = await guestApi("/api/guest/status", {
+      const data = await api("/api/guest/status", {
         headers: guestHeaders()
       });
       setStatus(data);
@@ -67,7 +63,7 @@ export function GuestApp() {
     }
     setSearching(true);
     try {
-      const data = await guestApi(`/api/guest/search?q=${encodeURIComponent(trimmed)}`);
+      const data = await api(`/api/guest/search?q=${encodeURIComponent(trimmed)}`);
       if (reqId !== searchSeqRef.current) return;
       setResults(data?.tracks || []);
       setHasSearched(true);
@@ -109,12 +105,9 @@ export function GuestApp() {
     if (!track?.uri || queueingUri) return;
     setQueueingUri(track.uri);
     try {
-      const data = await guestApi("/api/guest/queue", {
+      const data = await api("/api/guest/queue", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...guestHeaders()
-        },
+        headers: guestHeaders(),
         body: JSON.stringify({
           uri: track.uri,
           guestName: guestName.trim(),
@@ -129,7 +122,7 @@ export function GuestApp() {
       if (data?.rateLimit) {
         setStatus((current) => (current ? { ...current, rateLimit: data.rateLimit } : current));
       }
-      showNotice(`Queued ${track.name}`, "info");
+      showNotice(`Queued ${track.name}`, "notice");
       refreshStatus();
     } catch (error) {
       if (error.payload?.rateLimit) {
@@ -255,10 +248,10 @@ export function GuestApp() {
 
           {notice ? (
             <Toast
-              message={notice.text}
-              tone={notice.tone === "error" ? "error" : "notice"}
+              message={notice.message}
+              tone={notice.tone}
               inline
-              onDismiss={() => setNotice(null)}
+              onDismiss={clearNotice}
             />
           ) : null}
 
@@ -276,7 +269,7 @@ export function GuestApp() {
                     artUrl={track.image || ""}
                     artSize="lg"
                     title={track.name}
-                    subtitle={`${track.artists}${track.durationMs ? ` · ${formatDuration(track.durationMs)}` : ""}`}
+                    subtitle={`${track.artists}${track.durationMs ? ` · ${formatMs(track.durationMs)}` : ""}`}
                     trailing={
                       <button
                         type="button"
@@ -337,26 +330,6 @@ export function GuestApp() {
   );
 }
 
-async function guestApi(url, options = {}) {
-  const response = await fetch(url, options);
-  const text = await response.text();
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch (_error) {
-      json = null;
-    }
-  }
-  if (!response.ok) {
-    const error = new Error(json?.error || response.statusText || "Request failed");
-    error.status = response.status;
-    error.payload = json;
-    throw error;
-  }
-  return json;
-}
-
 function loadOrCreateGuestId() {
   const existing = readStorage(GUEST_ID_STORAGE_KEY);
   if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) {
@@ -383,18 +356,4 @@ function writeStorage(key, value) {
     window.localStorage.setItem(key, value);
   } catch (_error) {
   }
-}
-
-function formatDuration(ms) {
-  const total = Math.max(0, Math.floor(Number(ms || 0) / 1000));
-  const min = Math.floor(total / 60);
-  const sec = String(total % 60).padStart(2, "0");
-  return `${min}:${sec}`;
-}
-
-function formatShortWait(ms) {
-  const seconds = Math.max(1, Math.ceil(Number(ms || 0) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.ceil(seconds / 60);
-  return `${minutes}m`;
 }

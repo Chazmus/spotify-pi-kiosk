@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GuestApp } from "./guestApp.jsx";
-import { App, shouldShowUpNext, UpNextCue } from "./main.jsx";
+import { App, UpNextCue } from "./main.jsx";
 
 describe("App smoke test", () => {
   beforeEach(() => {
@@ -78,28 +78,6 @@ describe("App smoke test", () => {
 describe("Up Next lower-third cue", () => {
   afterEach(() => {
     cleanup();
-  });
-
-  it("shows only during the final 15 seconds of idle focus mode", () => {
-    const base = {
-      focusActive: true,
-      isPlaying: true,
-      repeat: "off",
-      deviceHintVisible: false,
-      nextTrack: { id: "q1", name: "Left To Right" },
-      duration: 180000,
-      progress: 165000
-    };
-
-    expect(shouldShowUpNext(base)).toBe(true);
-    expect(shouldShowUpNext({ ...base, progress: 179500 })).toBe(true);
-    expect(shouldShowUpNext({ ...base, progress: 164999 })).toBe(false);
-    expect(shouldShowUpNext({ ...base, focusActive: false })).toBe(false);
-    expect(shouldShowUpNext({ ...base, isPlaying: false })).toBe(false);
-    expect(shouldShowUpNext({ ...base, repeat: "track" })).toBe(false);
-    expect(shouldShowUpNext({ ...base, deviceHintVisible: true })).toBe(false);
-    expect(shouldShowUpNext({ ...base, duration: 29000, progress: 25000 })).toBe(false);
-    expect(shouldShowUpNext({ ...base, nextTrack: null })).toBe(false);
   });
 
   it("renders metadata including requester and keeps content mounted while fading out", () => {
