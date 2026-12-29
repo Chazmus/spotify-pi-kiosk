@@ -1,6 +1,5 @@
 const TRACK_URI_RE = /^spotify:track:([A-Za-z0-9]+)$/;
 const GUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
 
 export function parseTrackUri(uri) {

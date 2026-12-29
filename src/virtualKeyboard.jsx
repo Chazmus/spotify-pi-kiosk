@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CornerDownLeft, Delete } from "lucide-react";
 
 const LETTER_ROWS = [

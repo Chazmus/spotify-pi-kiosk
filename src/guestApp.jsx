@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Disc3, Loader2, Plus, Search, X } from "lucide-react";
 
 const GUEST_ID_STORAGE_KEY = "jukebox_guest_id";
