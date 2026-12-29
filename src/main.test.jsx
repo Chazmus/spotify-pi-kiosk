@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GuestApp } from "./guestApp.jsx";
-import { App } from "./main.jsx";
+import { App, shouldShowUpNext, UpNextCue } from "./main.jsx";
 
 describe("App smoke test", () => {
   beforeEach(() => {
@@ -73,6 +73,57 @@ describe("App smoke test", () => {
 
     expect(await screen.findByText(/Playing from song radio/i)).toBeInTheDocument();
     expect(screen.getByText("Song Radio · My Way Of Life")).toBeInTheDocument();
+  });
+});
+
+describe("Up Next lower-third cue", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("shows only during the final 15 seconds of idle focus mode", () => {
+    const base = {
+      focusActive: true,
+      isPlaying: true,
+      repeat: "off",
+      deviceHintVisible: false,
+      nextTrack: { id: "q1", name: "Left To Right" },
+      duration: 180000,
+      progress: 165000
+    };
+
+    expect(shouldShowUpNext(base)).toBe(true);
+    expect(shouldShowUpNext({ ...base, progress: 179500 })).toBe(true);
+    expect(shouldShowUpNext({ ...base, progress: 164999 })).toBe(false);
+    expect(shouldShowUpNext({ ...base, focusActive: false })).toBe(false);
+    expect(shouldShowUpNext({ ...base, isPlaying: false })).toBe(false);
+    expect(shouldShowUpNext({ ...base, repeat: "track" })).toBe(false);
+    expect(shouldShowUpNext({ ...base, deviceHintVisible: true })).toBe(false);
+    expect(shouldShowUpNext({ ...base, duration: 29000, progress: 25000 })).toBe(false);
+    expect(shouldShowUpNext({ ...base, nextTrack: null })).toBe(false);
+  });
+
+  it("renders metadata including requester and keeps content mounted while fading out", () => {
+    const track = {
+      id: "q1",
+      name: "Left To Right",
+      artists: [{ name: "KRITIKAL" }],
+      requestedBy: "Flump",
+      album: { images: [] }
+    };
+
+    const { container, rerender } = render(<UpNextCue track={track} visible={true} />);
+    const cue = container.querySelector(".upNextCue");
+    expect(cue).toHaveClass("is-visible");
+    expect(cue).toHaveAttribute("aria-hidden", "false");
+    expect(screen.getByText("Up next")).toBeInTheDocument();
+    expect(screen.getByText("Left To Right")).toBeInTheDocument();
+    expect(screen.getByText("KRITIKAL · Requested by Flump")).toBeInTheDocument();
+
+    rerender(<UpNextCue track={null} visible={false} />);
+    expect(cue).not.toHaveClass("is-visible");
+    expect(cue).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Left To Right")).toBeInTheDocument();
   });
 });
 

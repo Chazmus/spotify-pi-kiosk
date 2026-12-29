@@ -49,6 +49,8 @@ const BROWSE_TIMEOUT_MS = 30000;
 const NOW_FOCUS_TIMEOUT_MS = 15000;
 const DEVICE_HINT_INITIAL_MS = 10000;
 const DEVICE_HINT_VISIBLE_MS = 14000;
+const UP_NEXT_WINDOW_MS = 15000;
+const UP_NEXT_MIN_DURATION_MS = 30000;
 const DIM_TIMEOUT_MS = 120000;
 const BLACK_TIMEOUT_MS = 600000;
 const INTERACT_MOVE_THROTTLE_MS = 400;
@@ -1230,6 +1232,16 @@ function NowPlaying({
   const latestVolumeRef = useRef(remoteVolume);
   const focusActive = Boolean(focused && !queueOpen && !guestQrOpen);
   const [deviceHintVisible, setDeviceHintVisible] = useState(false);
+  const nextTrack = queueItems[0] || null;
+  const upNextVisible = shouldShowUpNext({
+    focusActive,
+    isPlaying,
+    repeat,
+    deviceHintVisible,
+    nextTrack,
+    duration,
+    progress
+  });
 
   useEffect(() => {
     if (!focusActive || !deviceHintEnabled) {
@@ -1452,6 +1464,8 @@ function NowPlaying({
         visible={focusActive && deviceHintVisible}
       />
 
+      <UpNextCue track={nextTrack} visible={upNextVisible} />
+
       <div className="nowControls">
         <div className="rangeRow">
           <span>{formatMs(progress)}</span>
@@ -1523,6 +1537,59 @@ function NowPlaying({
         </div>
       </div>
     </section>
+  );
+}
+
+export function shouldShowUpNext({
+  focusActive,
+  isPlaying,
+  repeat,
+  deviceHintVisible,
+  nextTrack,
+  duration,
+  progress
+}) {
+  if (!focusActive || !isPlaying || repeat === "track" || deviceHintVisible || !nextTrack) {
+    return false;
+  }
+  if (!Number.isFinite(duration) || duration < UP_NEXT_MIN_DURATION_MS) {
+    return false;
+  }
+  const remaining = Math.max(0, duration - Math.max(0, Number(progress) || 0));
+  return remaining <= UP_NEXT_WINDOW_MS;
+}
+
+export function UpNextCue({ track, visible }) {
+  const [displayedTrack, setDisplayedTrack] = useState(track || null);
+
+  useLayoutEffect(() => {
+    if (visible && track) {
+      setDisplayedTrack(track);
+    }
+  }, [track, visible]);
+
+  if (!displayedTrack) return null;
+  const art = largestImage(displayedTrack.album?.images || displayedTrack.images || []);
+  const artistLine = [
+    artists(displayedTrack),
+    displayedTrack.requestedBy ? `Requested by ${displayedTrack.requestedBy}` : ""
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <div
+      className={`upNextCue ${visible ? "is-visible" : ""}`}
+      aria-hidden={!visible}
+    >
+      <div className="upNextMeta">
+        <span className="upNextEyebrow">Up next</span>
+        <strong className="upNextTitle">{displayedTrack.name}</strong>
+        {artistLine ? <small className="upNextArtist">{artistLine}</small> : null}
+      </div>
+      {art
+        ? <img className="upNextArt" src={art.url} alt="" draggable={false} />
+        : <div className="upNextArt emptyCover" />
+      }
+    </div>
   );
 }
 
