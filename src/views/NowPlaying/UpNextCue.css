@@ -1,0 +1,77 @@
+.upNextCue {
+  position: fixed;
+  right: clamp(24px, 3.6vw, 48px);
+  bottom: clamp(20px, 3.2vh, 36px);
+  z-index: var(--z-cue);
+  max-width: min(380px, 46vw);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 750ms var(--ease-out),
+    transform 750ms var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.upNextCue.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.upNextMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 2px;
+  text-shadow: var(--text-shadow-art);
+}
+
+.upNextEyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.upNextTitle {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upNextArtist {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upNextArt {
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  -webkit-user-drag: none;
+}

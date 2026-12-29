@@ -1,0 +1,74 @@
+.guestQrCard {
+  position: relative;
+  z-index: 1;
+  width: min(360px, 100%);
+  padding: 26px 26px 24px;
+  border-radius: 20px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.guestQrClose {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.guestQrEyebrow {
+  margin: 0 0 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.guestQrCard h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-active);
+}
+
+.guestQrCopy {
+  margin: 8px 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.guestQrFrame {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--text-active);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.guestQrFrame img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.guestQrUrl {
+  margin-top: 16px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}

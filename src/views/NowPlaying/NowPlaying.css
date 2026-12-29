@@ -1,0 +1,372 @@
+.nowPlaying {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 60px 1fr 106px;
+  grid-template-columns: 54px 1fr;
+  gap: 0;
+  transition: grid-template-rows var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused {
+  grid-template-rows: 0px 1fr 0px;
+}
+
+.nowHeader {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px 10px 16px;
+  border-bottom: 0;
+  transition: opacity 500ms ease, transform 500ms ease;
+}
+
+.nowPlaying.is-focused .nowHeader {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: none;
+  pointer-events: none;
+}
+
+.nowHeader .nowContext {
+  flex: 1;
+  min-width: 0;
+}
+
+.nowHeaderActions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.nowContext {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.nowContext p {
+  margin: 0;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.nowContext strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 500px;
+}
+
+.nowHero {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px clamp(20px, 5vw, 72px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.nowHeroInner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(20px, 3.5vw, 52px);
+  align-items: center;
+  width: min(100%, 1040px);
+  transition: gap var(--dur-slow) var(--ease-out), width var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .nowHero {
+  align-self: stretch;
+  min-height: 100%;
+  padding: 0 clamp(20px, 5vw, 72px);
+}
+
+.nowPlaying.is-focused .nowHeroInner {
+  gap: clamp(28px, 5vw, 72px);
+  width: min(100%, 1180px);
+}
+
+.cover.blendStack,
+.cover {
+  width: clamp(176px, 28vmin, 340px);
+  height: clamp(176px, 28vmin, 340px);
+  object-fit: cover;
+  border-radius: clamp(10px, 1.2vw, 16px);
+  background: linear-gradient(135deg, #1e1e1e, #111);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.7),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+  transition:
+    width var(--dur-slow) var(--ease-out),
+    height var(--dur-slow) var(--ease-out),
+    border-radius var(--dur-slow) var(--ease-out),
+    box-shadow var(--dur-slow) ease;
+}
+
+.cover.blendStack .blendLayer {
+  border-radius: inherit;
+}
+
+.nowPlaying.is-focused .cover.blendStack,
+.nowPlaying.is-focused .cover {
+  width: clamp(220px, 38vmin, 440px);
+  height: clamp(220px, 38vmin, 440px);
+  border-radius: clamp(12px, 1.4vw, var(--radius-lg));
+  box-shadow:
+    0 22px 56px rgba(0, 0, 0, 0.75),
+    0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+.nowTrackInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.6vw, 10px);
+  max-width: min(560px, 42vw);
+  text-shadow: var(--text-shadow-art);
+  transition: max-width var(--dur-slow) var(--ease-out), gap var(--dur-slow) ease;
+  animation: nowTrackBlend var(--dur-slow) var(--ease-out) both;
+}
+
+.nowPlaying.is-focused .nowTrackInfo {
+  max-width: min(680px, 48vw);
+  gap: clamp(6px, 0.85vw, 14px);
+}
+
+.nowTrackInfo h1 {
+  margin: 0;
+  font-size: clamp(24px, 3.2vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--text-active);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  transition: font-size var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .nowTrackInfo h1 {
+  font-size: clamp(30px, 4.2vw, 58px);
+  -webkit-line-clamp: 3;
+}
+
+.nowTrackInfo p {
+  margin: 0;
+  font-size: clamp(15px, 1.7vw, 24px);
+  font-weight: 400;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: font-size var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .nowTrackInfo p {
+  font-size: clamp(18px, 2.1vw, 30px);
+}
+
+.nowTrackInfo small {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(12px, 1.25vw, 17px);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: font-size var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .nowTrackInfo small {
+  font-size: clamp(14px, 1.5vw, 20px);
+}
+
+.requestedByBadge {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 400;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: font-size var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .requestedByBadge {
+  font-size: clamp(13px, 1.35vw, 18px);
+}
+
+.nowControls {
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 clamp(20px, 5vw, 72px) 20px;
+  border-top: 0;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 500ms ease,
+    transform 500ms ease,
+    padding var(--dur-slow) var(--ease-out);
+}
+
+.nowPlaying.is-focused .nowControls {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: none;
+  pointer-events: none;
+}
+
+.nowControls .rangeRow,
+.nowControls .controlRow {
+  width: min(100%, 1040px);
+}
+
+.rangeRow {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+.rangeRow span:last-child {
+  text-align: right;
+}
+
+.rangeRow input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.rangeRow input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+  border: none;
+  transition: width 150ms ease, height 150ms ease, margin-top 150ms ease;
+}
+
+.rangeRow input[type="range"]:hover::-webkit-slider-thumb,
+.rangeRow input[type="range"]:active::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: var(--radius-pill);
+  background: var(--text-active);
+  margin-top: -5px;
+}
+
+.rangeRow input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.controlRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.transportBtn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-fast) ease, transform 90ms ease;
+}
+
+.transportBtn:active {
+  transform: scale(0.9);
+}
+
+@media (hover: hover) {
+  .transportBtn:hover {
+    color: var(--text-active);
+  }
+}
+
+.centerPlay {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-active);
+  color: #000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.5);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 100ms ease, opacity 100ms ease;
+}
+
+.centerPlay:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .centerPlay:hover {
+    opacity: 0.92;
+  }
+}

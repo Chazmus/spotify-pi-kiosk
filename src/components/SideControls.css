@@ -1,0 +1,30 @@
+.sideRail {
+  position: absolute;
+  z-index: var(--z-rail);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 0;
+  gap: 10px;
+  border-right: 0;
+  animation: railIn 420ms var(--ease-out) both;
+}
+
+.railPrimary {
+  color: var(--text-primary);
+}
+
+.nowRailButton {
+  margin-top: auto;
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) {
+  .nowRailButton:hover {
+    color: var(--text-primary);
+  }
+}

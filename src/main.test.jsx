@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GuestApp } from "./guestApp.jsx";
-import { App, UpNextCue } from "./main.jsx";
+import { App } from "./App.jsx";
+import { isGuestPath } from "./main.jsx";
+import { GuestApp } from "./views/Guest/GuestApp.jsx";
+import { UpNextCue } from "./views/NowPlaying/UpNextCue.jsx";
 
 describe("App smoke test", () => {
   beforeEach(() => {
@@ -72,6 +74,14 @@ describe("App smoke test", () => {
 
     expect(await screen.findByText(/Playing from song radio/i)).toBeInTheDocument();
     expect(screen.getByText("Song Radio · My Way Of Life")).toBeInTheDocument();
+  });
+
+  it("matches /guest routes via isGuestPath", () => {
+    expect(isGuestPath("/guest")).toBe(true);
+    expect(isGuestPath("/guest/")).toBe(true);
+    expect(isGuestPath("/guest/queue")).toBe(true);
+    expect(isGuestPath("/")).toBe(false);
+    expect(isGuestPath("/guests")).toBe(false);
   });
 });
 

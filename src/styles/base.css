@@ -29,6 +29,14 @@ body,
 button, input { font: inherit; }
 button { color: inherit; cursor: pointer; }
 
+.emptyCover {
+  background: linear-gradient(135deg, #1e1e1e, #111);
+}
+
+.guestSpin {
+  animation: spin 1s linear infinite;
+}
+
 @keyframes blendFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }

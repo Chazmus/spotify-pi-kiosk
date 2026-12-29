@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CornerDownLeft, Delete } from "lucide-react";
+import "./virtualKeyboard.css";
 
 const LETTER_ROWS = [
   ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],

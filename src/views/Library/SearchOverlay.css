@@ -1,0 +1,120 @@
+.searchSheet {
+  --search-control-h: 48px;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 100%;
+  max-height: min(72vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0 max(0px, env(safe-area-inset-bottom, 0px));
+  border-radius: 0;
+  background: #0a0a0a;
+  box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.55);
+  animation: searchSheetUp var(--dur-base) var(--ease-out) forwards;
+}
+
+.searchSheetHeader {
+  display: grid;
+  grid-template-columns: 1fr var(--search-control-h);
+  align-items: stretch;
+  margin: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.searchField {
+  position: relative;
+  min-width: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.searchField > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.searchField input {
+  width: 100%;
+  height: var(--search-control-h);
+  padding: 0 14px 0 44px;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.searchField input::placeholder {
+  color: var(--text-faint);
+}
+
+.searchField input:focus {
+  color: var(--text-active);
+}
+
+.searchClose {
+  width: var(--search-control-h);
+  height: var(--search-control-h);
+  border-radius: 0;
+}
+
+.searchOverlay.is-native-keyboard .searchSheet {
+  width: min(680px, 100%);
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  padding: 0;
+  animation: fadeIn var(--dur-fast) ease forwards;
+}
+
+.searchOverlay.is-native-keyboard .searchSheetHeader {
+  grid-template-columns: 1fr auto var(--search-control-h);
+  border-bottom: 0;
+}
+
+.searchSubmit {
+  height: calc(var(--search-control-h) - 16px);
+  margin: 8px 4px 8px 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-active);
+  color: #000;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 140ms ease, transform 100ms ease;
+}
+
+.searchSubmit:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.searchSubmit:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (min-height: 560px) {
+  .searchSheet {
+    --search-control-h: 52px;
+  }
+
+  .searchField input {
+    font-size: 19px;
+  }
+}

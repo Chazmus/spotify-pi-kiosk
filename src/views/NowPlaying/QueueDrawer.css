@@ -1,0 +1,69 @@
+.queueDrawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: min(360px, 90vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-elevated);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.45);
+  transform: translateX(100%);
+  transition: transform var(--dur-base) var(--ease-out);
+  will-change: transform;
+}
+
+.queueOverlay.is-open .queueDrawer {
+  transform: translateX(0);
+}
+
+.queueDrawerHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 18px 14px;
+  flex-shrink: 0;
+}
+
+.queueDrawerEyebrow {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.queueDrawerHeader h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-active);
+}
+
+.queueDrawerList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queueDrawerEmpty {
+  margin: 0;
+  padding: 12px 8px;
+  font-size: 13px;
+  color: var(--text-faint);
+  line-height: 1.45;
+}

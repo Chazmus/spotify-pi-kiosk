@@ -1,0 +1,120 @@
+.detail {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 24px 28px 76px;
+}
+
+.detailSection {
+  margin: 22px 0 0;
+}
+
+.detailSectionHeader {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.detailSection .rail {
+  padding-right: 0;
+}
+
+.detail .rail,
+.detail .tile {
+  touch-action: none;
+}
+
+.detailHero {
+  display: grid;
+  grid-template-columns: 38px 156px 1fr;
+  gap: 18px;
+  align-items: center;
+  min-height: 172px;
+}
+
+.detailHero img,
+.detailHero .tileArt {
+  width: 156px;
+  height: 156px;
+  margin: 0;
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+
+.detailHero h1 {
+  margin: 0 0 5px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  max-height: 70px;
+  overflow: hidden;
+  color: var(--text-active);
+}
+
+.detailHero p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.primaryAction {
+  height: 36px;
+  padding: 0 20px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-active);
+  color: #000;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 150ms, transform 100ms;
+}
+
+.primaryAction:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .primaryAction:hover {
+    opacity: 0.88;
+  }
+}
+
+.trackList {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.detailEmpty {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}

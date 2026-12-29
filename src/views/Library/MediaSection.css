@@ -1,0 +1,78 @@
+.section {
+  margin: 0 0 22px;
+}
+
+.section h2 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 24px 0 0;
+  margin-bottom: 2px;
+}
+
+.sectionHeaderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 140ms ease;
+}
+
+.sectionHeaderBtn:active h2 {
+  color: var(--text-active);
+}
+
+.sectionHeaderBtn:active .sectionSeeAll {
+  color: var(--text-active);
+}
+
+.sectionSeeAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+@media (hover: hover) {
+  .sectionHeaderBtn:hover h2,
+  .sectionHeaderBtn:hover .sectionSeeAll {
+    color: var(--text-primary);
+  }
+}
+
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 128px;
+  gap: 14px;
+  overflow-x: hidden;
+  overflow-y: visible;
+  padding: 8px 24px 6px 0;
+}
+
+.wideRail {
+  grid-auto-columns: 256px;
+  gap: 10px;
+}
+
+.rail .tile {
+  touch-action: none;
+}

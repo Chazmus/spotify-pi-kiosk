@@ -1,0 +1,20 @@
+.libraryView {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+}
+
+.libraryScroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 0 28px 72px;
+}
+
+.libraryScroll .rail,
+.libraryScroll .tile {
+  touch-action: none;
+}

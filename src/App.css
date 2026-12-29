@@ -1,0 +1,171 @@
+.app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 800px;
+  min-height: 480px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  isolation: isolate;
+  transition: opacity 600ms ease;
+}
+
+.app.is-dimmed {
+  opacity: 0.22;
+}
+
+.backdrop.blendStack {
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  filter: blur(38px) saturate(1.3) brightness(0.68);
+  opacity: 0.95;
+  transform: translateZ(0);
+  transition: filter 700ms ease, opacity 1200ms ease;
+  z-index: var(--z-backdrop);
+  pointer-events: none;
+}
+
+.app.nowShell {
+  --now-backdrop-brightness: 0.9;
+  --now-shade-overlay: 0.08;
+}
+
+.app.nowShell.is-now-focused {
+  --now-backdrop-brightness: 0.8;
+  --now-shade-overlay: 0.18;
+}
+
+.app.nowShell .backdrop.blendStack {
+  filter: blur(38px) saturate(1.3) brightness(var(--now-backdrop-brightness, 0.9));
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 46% 14%, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 36%, transparent 64%),
+    radial-gradient(ellipse at 50% 0%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.34) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.08) 50%, rgba(0, 0, 0, 0.38) 100%);
+  z-index: var(--z-backdrop);
+  transition: box-shadow 700ms ease;
+}
+
+.app.nowShell .shade {
+  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, var(--now-shade-overlay, 0.08));
+}
+
+.pageStack {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pageLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  will-change: transform, opacity;
+}
+
+.pageLayer--from-right { animation: pageFromRight 480ms var(--ease-out) both; }
+.pageLayer--from-left { animation: pageFromLeft 460ms var(--ease-out) both; }
+.pageLayer--from-bottom { animation: pageFromBottom 520ms var(--ease-out) both; }
+.pageLayer--from-top { animation: pageFromTop 460ms var(--ease-out) both; }
+.pageLayer--fade { animation: pageFade 400ms var(--ease-out) both; }
+
+.pageLayer--from-right .detailHero,
+.pageLayer--from-left .detailHero {
+  animation: detailHeroIn 520ms var(--ease-out) both;
+}
+
+.pageLayer--from-bottom .nowHeroInner,
+.pageLayer--from-top .nowHeroInner {
+  animation: nowHeroIn 560ms var(--ease-out) both;
+}
+
+.pageLayer--from-bottom .nowControls,
+.pageLayer--from-top .nowControls {
+  animation: nowControlsIn 480ms var(--ease-out) 80ms both;
+}
+
+.pageLayer--fade .section,
+.pageLayer--from-left .section,
+.pageLayer--from-top .section {
+  animation: sectionStagger 460ms var(--ease-out) both;
+}
+
+.pageLayer--fade .section:nth-child(1),
+.pageLayer--from-left .section:nth-child(1),
+.pageLayer--from-top .section:nth-child(1) { animation-delay: 30ms; }
+.pageLayer--fade .section:nth-child(2),
+.pageLayer--from-left .section:nth-child(2),
+.pageLayer--from-top .section:nth-child(2) { animation-delay: 70ms; }
+.pageLayer--fade .section:nth-child(3),
+.pageLayer--from-left .section:nth-child(3),
+.pageLayer--from-top .section:nth-child(3) { animation-delay: 110ms; }
+.pageLayer--fade .section:nth-child(4),
+.pageLayer--from-left .section:nth-child(4),
+.pageLayer--from-top .section:nth-child(4) { animation-delay: 150ms; }
+.pageLayer--fade .section:nth-child(n+5),
+.pageLayer--from-left .section:nth-child(n+5),
+.pageLayer--from-top .section:nth-child(n+5) { animation-delay: 190ms; }
+
+.pageLayer--fade .readyHero,
+.pageLayer--from-left .readyHero,
+.pageLayer--from-top .readyHero {
+  animation: sectionStagger 500ms var(--ease-out) both;
+}
+
+.loginLink {
+  height: 36px;
+  padding: 0 20px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-active);
+  color: #000;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 150ms, transform 100ms;
+}
+
+@media (hover: hover) {
+  .loginLink:hover {
+    opacity: 0.88;
+  }
+}
+
+.spinner {
+  position: absolute;
+  z-index: 9;
+  right: 18px;
+  bottom: 18px;
+  color: var(--text-muted);
+  animation: spin 1s linear infinite;
+}
+
+.blackout {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  background: var(--bg-canvas);
+}
+
+@media (max-width: 799px) {
+  .app {
+    min-width: 0;
+  }
+}

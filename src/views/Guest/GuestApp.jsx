@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Disc3, Loader2, Plus, Search, X } from "lucide-react";
-import { Toast } from "./components/Toast.jsx";
-import { TrackRow } from "./components/TrackRow.jsx";
-import { useToast } from "./hooks/useToast.js";
-import { api } from "./lib/api.js";
-import { formatMs, formatShortWait } from "./lib/format.js";
+import { Check, Loader2, Plus, Search, X } from "lucide-react";
+import { Toast } from "../../components/Toast.jsx";
+import { TrackRow } from "../../components/TrackRow.jsx";
+import { useToast } from "../../hooks/useToast.js";
+import { api } from "../../lib/api.js";
+import { formatMs, formatShortWait } from "../../lib/format.js";
+import {
+  GUEST_NAME_STORAGE_KEY,
+  loadOrCreateGuestId,
+  readStorage,
+  writeStorage
+} from "../../lib/guestStorage.js";
+import { GuestNowCard } from "./GuestNowCard.jsx";
+import "./GuestApp.css";
 
-const GUEST_ID_STORAGE_KEY = "jukebox_guest_id";
-const GUEST_NAME_STORAGE_KEY = "jukebox_guest_name";
 const STATUS_POLL_MS = 8000;
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -158,37 +164,7 @@ export function GuestApp() {
           ) : null}
         </header>
 
-        <section className="guestCard guestNowCard" aria-label="Currently listening">
-          {nowPlaying ? (
-            <div className="guestNowRow">
-              {nowPlaying.image
-                ? <img className="guestNowArt" src={nowPlaying.image} alt="" />
-                : <div className="guestNowArt guestArtFallback"><Disc3 size={22} /></div>
-              }
-              <div className="guestNowMeta">
-                <span className="guestNowLabel">
-                  {nowPlaying.isPlaying ? "Now on speakers" : "Stopped on speakers"}
-                </span>
-                <strong>{nowPlaying.name}</strong>
-                <small>{nowPlaying.artists}</small>
-                {nowPlaying.requestedBy ? (
-                  <span className="guestRequesterBadge">
-                    Requested by {nowPlaying.requestedBy}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <div className="guestNowEmpty">
-              <Disc3 size={20} />
-              <span>
-                {statusLoading
-                  ? "Loading speaker status…"
-                  : "Nothing playing right now — start music on the jukebox first."}
-              </span>
-            </div>
-          )}
-        </section>
+        <GuestNowCard nowPlaying={nowPlaying} statusLoading={statusLoading} />
 
         <section className="guestSection">
           <div className="guestFieldGroup">
@@ -328,32 +304,4 @@ export function GuestApp() {
       </div>
     </div>
   );
-}
-
-function loadOrCreateGuestId() {
-  const existing = readStorage(GUEST_ID_STORAGE_KEY);
-  if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) {
-    return existing;
-  }
-  const next =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().replace(/-/g, "")
-      : `g_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-  writeStorage(GUEST_ID_STORAGE_KEY, next);
-  return next;
-}
-
-function readStorage(key) {
-  try {
-    return window.localStorage.getItem(key) || "";
-  } catch (_error) {
-    return "";
-  }
-}
-
-function writeStorage(key, value) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch (_error) {
-  }
 }
