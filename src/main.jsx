@@ -1219,7 +1219,6 @@ function NowPlaying({
   const saved = Boolean(item?.saved);
   const canSave = item?.type !== "episode" && Boolean(item?.id);
   const canRadio = radioEnabled && Boolean(item?.uri?.startsWith("spotify:track:"));
-  const isRadioActive = player?.context_label?.type === "song radio";
   const contextLabel = contextName(player, item);
   const remoteVolume = player?.device?.volume_percent ?? 50;
   const [volumeValue, setVolumeValue] = useState(remoteVolume);
@@ -1525,7 +1524,7 @@ function NowPlaying({
           {radioEnabled ? (
             <button
               type="button"
-              className={`smallGlyph ${isRadioActive ? "is-radio-active" : ""}`}
+              className="smallGlyph"
               onClick={onStartRadio}
               disabled={!canRadio || radioLoading}
               title="Song Radio"
