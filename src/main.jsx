@@ -1525,7 +1525,7 @@ function NowPlaying({
           {radioEnabled ? (
             <button
               type="button"
-              className={`smallGlyph radioGlyph ${isRadioActive ? "is-radio-active" : ""}`}
+              className={`smallGlyph ${isRadioActive ? "active" : ""}`}
               onClick={onStartRadio}
               disabled={!canRadio || radioLoading}
               title="Song Radio"
