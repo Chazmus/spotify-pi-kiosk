@@ -35,7 +35,17 @@ Originally forked from [`MostOriginalIGN/spotify-pi-kiosk`](https://github.com/M
    ```
 2. Fill in `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, and `SPOTIFY_DEVICE_NAME`.
    * Add your exact `SPOTIFY_REDIRECT_URI` to your Spotify Developer app settings (for example `http://127.0.0.1:4928/api/auth/callback` or your HTTPS reverse-proxy URL).
-   * Note: `docker-compose.yml` attaches to an external Docker bridge network named `proxy-net` (`docker network create proxy-net` if it does not exist, or remove the network block for standalone use).
+   * `docker-compose.yml` runs standalone out of the box. If you attach the container to an external reverse-proxy network, add a local gitignored `docker-compose.override.yml`:
+     ```yaml
+     networks:
+       proxy-net:
+         external: true
+
+     services:
+       jukebox:
+         networks:
+           - proxy-net
+     ```
 3. Build and start (the Dockerfile runs `npm test && npm run build` automatically):
    ```sh
    docker compose up -d --build
@@ -105,12 +115,10 @@ See [`.env.example`](.env.example) for the full template.
 | `SPOTIFY_RADIO_PLAYLIST_ID` | Auto-discovered by name | Scratchpad playlist ID for Song Radio |
 | `SPOTIFY_RADIO_PLAYLIST_NAME` | `Kitchen Jukebox Radio` | Scratchpad playlist name to match & hide |
 
-Legacy Raspotify/librespot token sync vars (`SPOTIFY_SYNC_CONNECT_TOKEN`, `SPOTIFY_CONNECT_TOKEN_PATH`) are also still wired in `server/config.js` and `deploy/` pending cleanup.
-
 ## Project Docs
 
 * [AGENTS.md](AGENTS.md) — Engineering conventions, styling contract, and Spotify 2026 API gotchas
-* [REFACTOR_PLAN.md](REFACTOR_PLAN.md) — Phased plan to modularize `src/main.jsx` and `src/styles.css` into clean reusable components
+* [REFACTOR_PLAN.md](REFACTOR_PLAN.md) — Completed phased refactor plan (modular frontend, design tokens, and backend routes)
 
 ## License
 

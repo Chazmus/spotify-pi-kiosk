@@ -12,14 +12,22 @@ Keep changes simple, cohesive, and aligned with the design system and constraint
 * **Backend:** Express (`server/index.js`) + Spotify Web API client (`server/spotifyClient.js`) + SSE (`server/eventBus.js`)
 * **Frontend:** React 18 + Vite 6 + plain CSS (`src/`), no router/state-library/Tailwind bloat (targeted at low-RAM tablets like 2GB Android WebView kiosks)
 * **Tests:** Vitest (`server/*.test.js`, `src/*.test.js*`) + React Testing Library (`jsdom`)
-* **Deployment:** Docker Compose (`docker-compose.yml`), mounting `./data:/app/data` for OAuth tokens, device cache, and playlist recency
+* **Deployment:** Standalone Docker Compose (`docker-compose.yml`), mounting `./data:/app/data` for OAuth tokens, device cache, and playlist recency (use a gitignored `docker-compose.override.yml` for local reverse-proxy networks like `proxy-net`)
 
 Key entry points:
-* `src/main.jsx` — Kiosk SPA + `/guest` path switch (`isGuestPath()`)
-* `src/guestApp.jsx` — Mobile-first LAN Guest QR Queue UI (strictly queue-only)
-* `src/styles.css` — Global stylesheet (to be modularized per [REFACTOR_PLAN.md](REFACTOR_PLAN.md))
-* `server/index.js` — HTTP API, SSE events, OAuth flow, static SPA serving
-* `server/spotifyClient.js` — Spotify API wrapper, token refresh, playlist normalization/pagination, Song Radio
+* `src/main.jsx` — Tiny entrypoint switching between `<App />` and `<GuestApp />` (`isGuestPath()`)
+* `src/App.jsx` + `src/App.css` — Kiosk shell, overlays, and SSE/navigation wiring
+* `src/styles/tokens.css`, `src/styles/base.css` — Monochrome design tokens, reset, typography, keyframes, reduced-motion
+* `src/components/` — Shared UI primitives (`IconButton`, `Overlay`, `TrackRow`, `Toast`, `BlendImage`, `EmptyState`, `SideControls`)
+* `src/hooks/` — Player polling/SSE, progress drift timer, scroll gestures, Wake Lock, toast, page transition, display timers, browse navigation, player commands
+* `src/lib/` — Shared utilities (`api`, `format`, `playerState`, `guestStorage`, `demoMode`, `demoData`)
+* `src/views/` — Feature views with co-located CSS (`NowPlaying/`, `Library/`, `Detail/`, `Guest/`)
+* `server/index.js` — Server bootstrap instantiating dependencies and listening on `HOST:PORT`
+* `server/app.js` — Express app factory mounting middleware, route groups, static SPA, and error handler
+* `server/routes/{auth,player,browse,guest,helpers}.js` — Modular HTTP API route groups (`/guest` strictly read + queue-only)
+* `server/spotifyClient.js` — Spotify API wrapper, token refresh, device resolution, player controls
+* `server/spotifyPlaylists.js` — Playlist pagination, 2026 `items.item` normalization, recency extraction
+* `server/spotifyRadio.js` — Scratchpad playlist matching, scope checks, and Song Radio Autoplay flow
 * `server/guestQueue.js` — Guest URI validation, nickname sanitization, sliding-window rate limiter, attribution lifecycle
 * `server/playlistRecency.js` — Persistent playlist recency sorting (`playlist-recency.json`)
 
@@ -98,6 +106,6 @@ These behaviors were verified against live Spotify responses. Do not re-introduc
   * `npm run lint` — ESLint
   * `curl -fsS http://127.0.0.1:4928/api/health` — Verify live server health after rebuild
 * **Secrets & privacy:**
-  * Never commit `.env` or `data/` (keep `.env` mode `0600`).
+  * Never commit `.env`, `data/`, or local `docker-compose.override.yml` (keep `.env` mode `0600`).
   * Never hardcode real Spotify client IDs/secrets, private domains, LAN IPs, or personal playlist IDs in tracked source files or docs — use generic placeholders in `.env.example` and documentation.
 * **Commits:** Commit clean, focused changes on `master` after tests and build pass.

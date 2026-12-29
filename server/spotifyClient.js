@@ -12,6 +12,18 @@ import {
   extractPlaylistId,
   sortPlaylists
 } from "./playlistRecency.js";
+import {
+  dedupeById,
+  extractRecentPlaylistContexts,
+  fetchAllUserPlaylists,
+  fetchNormalizedPlaylist
+} from "./spotifyPlaylists.js";
+import {
+  hasRadioModifyScopes,
+  isRadioPlaylistMatch,
+  resolveRadioPlaylist,
+  runSongRadio
+} from "./spotifyRadio.js";
 
 const SPOTIFY_API = "https://api.spotify.com/v1";
 const SPOTIFY_ACCOUNTS = "https://accounts.spotify.com/api/token";
@@ -482,98 +494,22 @@ export class SpotifyClient {
   }
 
   isRadioPlaylist(playlistOrId) {
-    if (!playlistOrId) return false;
-    if (typeof playlistOrId === "string") {
-      return Boolean(this.radioPlaylistId && playlistOrId === this.radioPlaylistId);
-    }
-    if (this.radioPlaylistId && playlistOrId.id === this.radioPlaylistId) {
-      return true;
-    }
-    const targetName = String(this.config.radioPlaylistName || "").trim().toLowerCase();
-    const candidateName = String(playlistOrId.name || "").trim().toLowerCase();
-    return Boolean(targetName && candidateName && candidateName === targetName);
-  }
-
-  async resolveRadioPlaylistId() {
-    if (this.radioPlaylistId) return this.radioPlaylistId;
-    const playlists = await this.getAllPlaylists();
-    const match = playlists.find((playlist) => this.isRadioPlaylist(playlist));
-    if (match?.id) {
-      this.radioPlaylistId = match.id;
-      return match.id;
-    }
-    return null;
-  }
-
-  async hasRadioScopes() {
-    const tokens = await this.tokenStore.read();
-    const scopes = String(tokens?.scope || "")
-      .split(/\s+/)
-      .filter(Boolean);
-    return (
-      scopes.includes("playlist-modify-public") &&
-      scopes.includes("playlist-modify-private")
-    );
-  }
-
-  async startSongRadio({ uri, name, positionMs } = {}) {
-    if (!(await this.hasRadioScopes())) {
-      throw new SpotifyError(
-        "Song Radio needs playlist permission — re-authorize Spotify to enable it.",
-        { status: 403 }
-      );
-    }
-
-    const currentState = await this.getState().catch(() => null);
-    const trackUri = String(uri || currentState?.item?.uri || "").trim();
-    const match = /^spotify:track:([A-Za-z0-9]+)$/.exec(trackUri);
-    if (!match) {
-      throw new SpotifyError("Only Spotify tracks can start Song Radio.", {
-        status: 400
-      });
-    }
-    const trackId = match[1];
-    const trackName = String(name || currentState?.item?.name || "Song Radio").trim();
-
-    const playlistId = await this.resolveRadioPlaylistId();
-    if (!playlistId) {
-      throw new SpotifyError(
-        `Radio playlist not found: ${this.config.radioPlaylistName || "Kitchen Jukebox Radio"}`,
-        { status: 404 }
-      );
-    }
-
-    await this.request(`/playlists/${encodeURIComponent(playlistId)}/items`, {
-      method: "PUT",
-      body: JSON.stringify({ uris: [trackUri] })
+    return isRadioPlaylistMatch(playlistOrId, {
+      radioPlaylistId: this.radioPlaylistId,
+      radioPlaylistName: this.config.radioPlaylistName
     });
+  }
 
-    const syncDelayMs = this.config.radioSyncDelayMs ?? 250;
-    if (syncDelayMs > 0) {
-      await sleep(syncDelayMs);
-    }
+  resolveRadioPlaylistId() {
+    return resolveRadioPlaylist(this);
+  }
 
-    if (currentState?.repeat_state && currentState.repeat_state !== "off") {
-      await this.repeat("off");
-    }
+  hasRadioScopes() {
+    return hasRadioModifyScopes(this.tokenStore);
+  }
 
-    const resumeMs = Number.isFinite(positionMs)
-      ? Math.max(0, Math.round(positionMs))
-      : currentState?.item?.uri === trackUri && Number.isFinite(currentState?.progress_ms)
-        ? Math.min(
-            currentState.progress_ms + 700,
-            Math.max(0, (currentState.item.duration_ms || 0) - 2000)
-          )
-        : 0;
-
-    await this.play({
-      contextUri: `spotify:playlist:${playlistId}`,
-      positionMs: resumeMs
-    });
-
-    this.radioSeed = { trackId, trackName, startedAt: Date.now() };
-    this.contextLabelCache.delete(`spotify:playlist:${playlistId}`);
-    return { ok: true, seedTrack: trackName, playlistId };
+  startSongRadio(options = {}) {
+    return runSongRadio(this, options, sleep);
   }
 
   recordPlaylistUri(uri, playedAtMs = Date.now()) {
@@ -583,12 +519,9 @@ export class SpotifyClient {
   }
 
   async recordRecentContexts(recent) {
-    const entries = (recent?.items || [])
-      .map((row) => ({
-        id: extractPlaylistId(row?.context?.uri),
-        playedAtMs: Date.parse(row?.played_at || "")
-      }))
-      .filter((entry) => entry.id && !this.isRadioPlaylist(entry.id));
+    const entries = extractRecentPlaylistContexts(recent, (id) =>
+      this.isRadioPlaylist(id)
+    );
     if (!entries.length) return;
     try {
       await this.playlistRecency.recordMany(entries);
@@ -605,17 +538,7 @@ export class SpotifyClient {
     ) {
       return this.playlistsCache.items;
     }
-    const collected = [];
-    const limit = 50;
-    const maxPages = 10;
-    for (let page = 0; page < maxPages; page += 1) {
-      const offset = page * limit;
-      const data = await this.request(`/me/playlists?limit=${limit}&offset=${offset}`);
-      const items = (data?.items || []).filter(Boolean);
-      collected.push(...items);
-      if (!data?.next || items.length < limit) break;
-    }
-    const deduped = dedupeById(collected);
+    const deduped = await fetchAllUserPlaylists((apiPath) => this.request(apiPath));
     this.playlistsCache = { items: deduped, fetchedAt: Date.now() };
     return deduped;
   }
@@ -661,44 +584,8 @@ export class SpotifyClient {
     return this.request(`/search?${params}`);
   }
 
-  async playlist(id) {
-    const encodedId = encodeURIComponent(id);
-    const data = await this.request(`/playlists/${encodedId}`);
-    const paging = data?.items || data?.tracks || null;
-    if (!paging) return data;
-
-    const rows = [...(paging.items || [])];
-    const limit = 100;
-    const maxPages = 5;
-    let nextUrl = paging.next || null;
-    for (let page = 1; page < maxPages && nextUrl; page += 1) {
-      try {
-        const nextPage = await this.request(
-          `/playlists/${encodedId}/items?offset=${rows.length}&limit=${limit}`
-        );
-        const pageItems = nextPage?.items || [];
-        rows.push(...pageItems);
-        nextUrl = nextPage?.next && pageItems.length > 0 ? nextPage.next : null;
-      } catch (_error) {
-        break;
-      }
-    }
-
-    const normalizedRows = rows
-      .map((row) => {
-        const track = row?.item || (row?.track?.uri ? row.track : null);
-        if (!track) return null;
-        return { ...row, track };
-      })
-      .filter(Boolean);
-
-    return {
-      ...data,
-      tracks: {
-        ...paging,
-        items: normalizedRows
-      }
-    };
+  playlist(id) {
+    return fetchNormalizedPlaylist((apiPath) => this.request(apiPath), id);
   }
 
   album(id) {
@@ -717,7 +604,9 @@ export class SpotifyClient {
       this.request(
         `/artists/${artistId}/albums?include_groups=album,single&limit=24&market=${market}`
       ),
-      this.request(`/artists/${artistId}/top-tracks?market=${market}`)
+      this.request(`/artists/${artistId}/top-tracks?market=${market}`).catch(() => ({
+        tracks: []
+      }))
     ]);
     return {
       ...artist,
@@ -725,15 +614,6 @@ export class SpotifyClient {
       topTracks: topTracks?.tracks || []
     };
   }
-}
-
-function dedupeById(items) {
-  const seen = new Set();
-  return items.filter((item) => {
-    if (!item?.id || seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
 }
 
 async function readJson(response) {

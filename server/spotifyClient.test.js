@@ -491,6 +491,42 @@ describe("artistDetail", () => {
     expect(detail.albums).toHaveLength(1);
     expect(detail.topTracks).toHaveLength(1);
   });
+
+  it("falls back to empty topTracks when /top-tracks returns 403", async () => {
+    const fetchImpl = vi.fn(async (url) => {
+      const path = String(url);
+      if (path.endsWith("/artists/a1")) {
+        return response({ id: "a1", name: "Sinatra", uri: "spotify:artist:a1", images: [] });
+      }
+      if (path.includes("/artists/a1/albums")) {
+        return response({
+          items: [
+            { id: "al-1", name: "Cycles", uri: "spotify:album:al-1" },
+            { id: "al-1", name: "Cycles", uri: "spotify:album:al-1" }
+          ]
+        });
+      }
+      if (path.includes("/artists/a1/top-tracks")) {
+        return response({ error: { status: 403, message: "Forbidden" } }, 403);
+      }
+      return response(null, 404);
+    });
+    const client = new SpotifyClient({
+      config: { ...config(), market: "US" },
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000
+      }),
+      fetchImpl
+    });
+
+    const detail = await client.artistDetail("a1");
+
+    expect(detail.name).toBe("Sinatra");
+    expect(detail.albums).toHaveLength(1);
+    expect(detail.topTracks).toEqual([]);
+  });
 });
 
 describe("spotifyErrorMessage", () => {

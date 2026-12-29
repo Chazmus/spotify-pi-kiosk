@@ -1,5 +1,7 @@
 # Refactor Plan — Clean Architecture & Design System
 
+> **Status: Complete (Phases 0–5).** The frontend monolith (`src/main.jsx`, `src/styles.css`, `src/guestApp.jsx`) has been split into `src/styles/`, `src/components/`, `src/lib/`, `src/hooks/`, and `src/views/` with pure monochrome dark-glass active states; legacy `deploy/`, `server/connectTokenSync.js`, and Pi/Raspotify route aliases have been removed; `docker-compose.yml` is standalone; and the backend is split into `server/app.js`, `server/routes/{auth,player,browse,guest,helpers}.js`, `server/spotifyPlaylists.js`, and `server/spotifyRadio.js`. `public/icon.svg` and `src/virtualKeyboard.*` were intentionally kept.
+
 This plan breaks up the monolithic frontend into small, readable, reusable modules with one consistent styling system — **without** rewriting the app in a new framework or adding heavy dependencies.
 
 Stay on **React 18 + Vite 6 + plain CSS (design tokens)**. No Tailwind, no Redux, no client-side router package, no TypeScript migration. Keep it lean so it stays fast on 2GB RAM kiosk tablets.
