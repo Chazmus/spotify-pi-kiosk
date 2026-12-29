@@ -7,45 +7,35 @@ describe("IconButton", () => {
     cleanup();
   });
 
-  it("defaults to type='button' and monochrome styling across variants", () => {
+  it("defaults to type='button' and resting monochrome classes across variants", () => {
     const { rerender } = render(<IconButton aria-label="Action" />);
     const button = screen.getByRole("button", { name: "Action" });
     expect(button).toHaveAttribute("type", "button");
     expect(button).toHaveClass("iconBtn", "iconBtn--glass", "iconBtn--md");
-    expect(button).not.toHaveClass("is-toggle-active");
+    expect(button).not.toHaveClass("is-active");
 
     rerender(<IconButton variant="glyph" aria-label="Action" />);
     expect(button).toHaveClass("iconBtn--glyph");
-    expect(button).not.toHaveClass("is-toggle-active");
+    expect(button).not.toHaveClass("is-active");
 
     rerender(<IconButton variant="rail" aria-label="Action" />);
     expect(button).toHaveClass("iconBtn--rail");
-    expect(button).not.toHaveClass("is-toggle-active");
+    expect(button).not.toHaveClass("is-active");
   });
 
-  it("applies toggle-active green class only on variant='glyph'", () => {
+  it("applies solid-white is-active state consistently across glyph, glass, and rail variants", () => {
     const { rerender } = render(
-      <IconButton variant="glyph" toggleActive aria-label="Shuffle" />
+      <IconButton variant="glyph" active aria-label="Shuffle" />
     );
     const button = screen.getByRole("button", { name: "Shuffle" });
-    expect(button).toHaveClass("is-toggle-active");
-
-    rerender(<IconButton variant="glass" toggleActive aria-label="Shuffle" />);
-    expect(button).not.toHaveClass("is-toggle-active");
-
-    rerender(<IconButton variant="rail" toggleActive aria-label="Shuffle" />);
-    expect(button).not.toHaveClass("is-toggle-active");
-  });
-
-  it("uses monochrome is-active state on glass and rail variants", () => {
-    const { rerender } = render(
-      <IconButton variant="glass" active aria-label="Queue" />
-    );
-    const button = screen.getByRole("button", { name: "Queue" });
     expect(button).toHaveClass("is-active");
     expect(button).not.toHaveClass("is-toggle-active");
 
-    rerender(<IconButton variant="rail" active aria-label="Queue" />);
+    rerender(<IconButton variant="glass" active aria-label="Shuffle" />);
+    expect(button).toHaveClass("is-active");
+    expect(button).not.toHaveClass("is-toggle-active");
+
+    rerender(<IconButton variant="rail" active aria-label="Shuffle" />);
     expect(button).toHaveClass("is-active");
     expect(button).not.toHaveClass("is-toggle-active");
   });

@@ -1448,7 +1448,7 @@ function NowPlaying({
           <IconButton
             variant="glyph"
             size="sm"
-            toggleActive={saved}
+            active={saved}
             onClick={onToggleSaved}
             disabled={!canSave}
             title={saved ? "Remove from Liked Songs" : "Save to Liked Songs"}
@@ -1459,7 +1459,7 @@ function NowPlaying({
           <IconButton
             variant="glyph"
             size="sm"
-            toggleActive={Boolean(player?.shuffle_state)}
+            active={Boolean(player?.shuffle_state)}
             onClick={() => onCommand("/api/player/shuffle", { state: !player?.shuffle_state })}
             title="Shuffle"
             aria-label="Shuffle"
@@ -1500,7 +1500,7 @@ function NowPlaying({
           <IconButton
             variant="glyph"
             size="sm"
-            toggleActive={repeat !== "off"}
+            active={repeat !== "off"}
             onClick={() => onCommand("/api/player/repeat", { state: nextRepeat(repeat) })}
             title="Repeat"
             aria-label="Repeat"

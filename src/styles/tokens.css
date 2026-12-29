@@ -1,10 +1,9 @@
 /* Design Tokens — Kitchen Jukebox
  *
  * Visual contract:
- * - Monochrome dark glass first.
- * - --accent-spotify (#1ed760) is reserved EXCLUSIVELY for stateful playback
- *   toggles (Heart, Shuffle, Repeat). Never use on action buttons, headers,
- *   chevrons, QR icons, Song Radio, focus/tap flashes, or /guest.
+ * - Pure monochrome dark glass.
+ * - No Spotify green in UI chrome. Active states (Heart, Shuffle, Repeat,
+ *   active rail/header icons) use solid white (--text-active: #fff).
  */
 
 :root {
@@ -23,14 +22,12 @@
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-default: rgba(255, 255, 255, 0.14);
 
-  /* Text opacity ramp (4-step hierarchy) */
+  /* Text opacity ramp (solid white active + 4-step hierarchy) */
+  --text-active: #fff;
   --text-primary: rgba(255, 255, 255, 0.90);
   --text-secondary: rgba(255, 255, 255, 0.62);
   --text-muted: rgba(255, 255, 255, 0.42);
   --text-faint: rgba(255, 255, 255, 0.28);
-
-  /* Accent — playback toggles ONLY (Heart, Shuffle, Repeat) */
-  --accent-spotify: #1ed760;
 
   /* Radii */
   --radius-sm: 8px;

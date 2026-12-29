@@ -42,7 +42,7 @@ src/
     tokens.css             # CSS custom properties (colors, text ramp, radii, spacing, z-index, timing)
     base.css               # Reset, typography, html/body/#root, reduced-motion, keyframes
   components/
-    IconButton.jsx         # Shared variants: glyph | glass | rail (+ monochrome default, explicit activeToggle)
+    IconButton.jsx         # Shared variants: glyph | glass | rail (pure monochrome, solid-white active)
     Overlay.jsx            # Shared backdrop + Escape/backdrop close (Search, Queue, Guest QR)
     TrackRow.jsx           # Shared row for playlists, albums, artists, queue drawer, and /guest
     Toast.jsx              # Shared toast with tone="notice" | "error"
@@ -102,7 +102,7 @@ CSS can sit co-located alongside each view/component (`TrackRow.css`, `NowPlayin
 Don't blindly copy every quirk across during the refactor. Clean these up as we go:
 
 * **Consolidate button variants into `IconButton`:**
-  * `variant="glyph"` — Transport secondary icons (`Heart`, `Shuffle`, `Repeat`, `Radio`). Default `--text-muted` (`0.42`), no background circle, hover `--text-primary`. Only explicit playback toggle props (`toggleActive`) apply `--accent-spotify` (`#1ed760`).
+  * `variant="glyph"` — Transport secondary icons (`Heart`, `Shuffle`, `Repeat`, `Radio`). Default `--text-muted` (`0.42`), no background circle, hover `--text-primary`. Active state uses solid white (`--text-active: #fff`, zero transparency).
   * `variant="glass"` — Header/modal icon buttons (`Queue`, `QR`, `Close`, `Back`). Consistent `36–40px` square/circle translucent dark surface, monochrome active/pressed state.
   * `variant="rail"` — Left-rail navigation buttons (`Library`, `Search`, `QR`, `Now Playing`). Monochrome only.
 * **Unify `TrackRow`:** One grid component used across Playlist detail, Album detail, Artist popular tracks, Queue drawer, and `/guest` search/up-next lists. Standardize thumbnail sizes (`40–48px`), truncation, duration formatting, optional index, optional requester subtitle, and optional trailing action button (`Queue` / `Queued`).
@@ -129,7 +129,7 @@ Don't blindly copy every quirk across during the refactor. Clean these up as we 
   * Surfaces: `--bg-canvas`, `--surface-subtle`, `--surface-glass`, `--surface-elevated`, `--surface-notice`, `--surface-error`
   * Borders: `--border-subtle`, `--border-default`
   * Text ramp: `--text-primary`, `--text-secondary`, `--text-muted`, `--text-faint`
-  * Accent: `--accent-spotify: #1ed760` (documented for playback toggles only)
+  * Active text/icon: `--text-active: #fff` (solid white, zero transparency — no Spotify green in UI chrome)
   * Radii: `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill`
   * Touch targets: `--tap-min: 40px`, `--tap-compact: 36px`
   * Z-index layers: `--z-backdrop`, `--z-cue`, `--z-rail`, `--z-toast`, `--z-overlay`, `--z-modal`
@@ -141,7 +141,7 @@ Don't blindly copy every quirk across during the refactor. Clean these up as we 
 
 ### Phase 2 — Reusable UI Primitives (`src/components/`)
 * Build `IconButton`, `Overlay`, `TrackRow`, `Toast`, `BlendImage`, and `EmptyState` using tokens from Phase 1.
-* Add focused unit/render tests for `IconButton` (verifies monochrome default and that green applies only when `toggleActive` is explicitly set) and `TrackRow` (verifies no nested `<button>` elements).
+* Add focused unit/render tests for `IconButton` (verifies monochrome default and solid-white `is-active` state across variants) and `TrackRow` (verifies no nested `<button>` elements).
 * Migrate kiosk buttons, overlays, toasts, and track lists onto these primitives one screen at a time.
 * **Gate:** All new and existing tests pass; zero duplicate button/toast/track-row markup across kiosk and `/guest`.
 

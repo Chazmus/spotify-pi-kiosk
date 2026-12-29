@@ -45,12 +45,12 @@
 
 .iconBtn--glyph:active:not(:disabled) {
   transform: scale(0.92);
-  color: #fff;
+  color: var(--text-active);
 }
 
-.iconBtn--glyph.is-toggle-active,
-.iconBtn--glyph.is-toggle-active:hover:not(:disabled) {
-  color: var(--accent-spotify);
+.iconBtn--glyph.is-active,
+.iconBtn--glyph.is-active:hover:not(:disabled) {
+  color: var(--text-active);
 }
 
 .iconBtn--glass {
@@ -67,7 +67,7 @@
 .iconBtn--glass:active:not(:disabled),
 .iconBtn--glass.is-active {
   background: var(--surface-glass-hover);
-  color: var(--text-primary);
+  color: var(--text-active);
 }
 
 .iconBtn--rail {
@@ -84,7 +84,7 @@
 .iconBtn--rail:active:not(:disabled),
 .iconBtn--rail.is-active {
   background: var(--surface-glass-hover);
-  color: #fff;
+  color: var(--text-active);
 }
 
 .iconBtn--round {

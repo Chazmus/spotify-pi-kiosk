@@ -31,7 +31,7 @@ Follow these rules for **all** new UI and refactor work. If an existing one-off 
 
 ### 1. Monochrome Dark Glass First
 * Default UI chrome is neutral white-on-dark (`#000` / `#070709` canvas, subtle translucent dark glass panels and `rgba(255, 255, 255, ...)` borders/surfaces).
-* **Strict `#1ed760` rule:** Spotify green is reserved **exclusively** for stateful playback toggles (`Heart`, `Shuffle`, `Repeat`). Never use green on action buttons, headers, chevrons, QR icons, Song Radio, focus/tap flashes, or anything in `/guest`.
+* **No green in UI chrome:** Active icon states (`Heart`, `Shuffle`, `Repeat`, active rail/header buttons) and emphasized highlights use solid white (`#fff`, `--text-active`) with zero transparency. Do not use Spotify green on buttons, toggles, headers, chevrons, QR icons, Song Radio, focus/tap flashes, or anything in `/guest`.
 
 ### 2. Text Opacity Ramp
 Use a consistent 4-step white hierarchy instead of ad-hoc alpha values:

@@ -723,7 +723,7 @@
   font-size: clamp(20px, 2.6vw, 30px);
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: #1ed760;
+  color: var(--text-active);
   line-height: 1.15;
   max-width: 100%;
   overflow: hidden;
@@ -773,7 +773,7 @@
 
 .deviceHintStepText em {
   font-style: normal;
-  color: #1ed760;
+  color: var(--text-active);
   font-weight: 500;
 }
 
