@@ -294,6 +294,133 @@ describe("SpotifyClient", () => {
       expect.any(Object)
     );
   });
+
+  it("starts Song Radio via PUT /playlists/:id/items, disables repeat, labels state, and hides scratchpad playlist", async () => {
+    const calls = [];
+    const fetchImpl = vi.fn(async (url, options = {}) => {
+      const target = String(url);
+      calls.push({ url: target, method: options.method || "GET", body: options.body || null });
+      if (target.includes("/me/player/devices")) {
+        return response({ devices: [{ id: "pi-device", name: "raspotify (lofthub)" }] });
+      }
+      if (target.includes("/me/player?")) {
+        return response({
+          is_playing: true,
+          repeat_state: "context",
+          progress_ms: 42000,
+          context: {
+            type: "playlist",
+            uri: calls.some((c) => c.url.includes("/me/player/play"))
+              ? "spotify:playlist:radioPl123"
+              : "spotify:playlist:normalPl123"
+          },
+          item: {
+            id: "seed123",
+            name: "Seed Song",
+            uri: "spotify:track:seed123",
+            duration_ms: 200000,
+            artists: [{ id: "a1", name: "Artist" }]
+          }
+        });
+      }
+      if (target.includes("/me/tracks/contains")) {
+        return response([false]);
+      }
+      if (target.includes("/artists/a1")) {
+        return response({ images: [] });
+      }
+      if (target.includes("/playlists/normalPl123")) {
+        return response({ name: "Normal Playlist" });
+      }
+      if (target.includes("/me/playlists?limit=50&offset=0")) {
+        return response({
+          items: [
+            { id: "normalPl123", name: "Normal Playlist" },
+            { id: "radioPl123", name: "Kitchen Jukebox Radio" }
+          ],
+          next: null
+        });
+      }
+      if (target.includes("/me/player/recently-played")) {
+        return response({ items: [] });
+      }
+      if (target.includes("/me/top/")) {
+        return response({ items: [] });
+      }
+      return response(null, 204);
+    });
+
+    const client = new SpotifyClient({
+      config: {
+        ...config(),
+        radioPlaylistId: "radioPl123",
+        radioPlaylistName: "Kitchen Jukebox Radio",
+        radioSyncDelayMs: 0
+      },
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000,
+        scope: "playlist-read-private playlist-modify-public playlist-modify-private"
+      }),
+      fetchImpl
+    });
+
+    const result = await client.startSongRadio();
+    expect(result).toEqual({
+      ok: true,
+      seedTrack: "Seed Song",
+      playlistId: "radioPl123"
+    });
+
+    const replaceCall = calls.find((c) => c.url.includes("/playlists/radioPl123/items"));
+    expect(replaceCall).toMatchObject({ method: "PUT" });
+    expect(JSON.parse(replaceCall.body)).toEqual({ uris: ["spotify:track:seed123"] });
+
+    expect(calls.some((c) => c.url.includes("/me/player/repeat?state=off"))).toBe(true);
+
+    const playCall = calls.find((c) => c.url.includes("/me/player/play?device_id=pi-device"));
+    expect(JSON.parse(playCall.body)).toEqual({
+      context_uri: "spotify:playlist:radioPl123",
+      position_ms: 42700
+    });
+
+    const radioState = await client.getState();
+    expect(radioState.context_label).toEqual({
+      type: "song radio",
+      name: "Seed Song"
+    });
+
+    const home = await client.browseHome();
+    expect(home.playlists.items.map((p) => p.id)).toEqual(["normalPl123"]);
+
+    const all = await client.browsePlaylists();
+    expect(all.items.map((p) => p.id)).toEqual(["normalPl123"]);
+  });
+
+  it("rejects Song Radio with 403 when playlist-modify scopes are missing", async () => {
+    const fetchImpl = vi.fn();
+    const client = new SpotifyClient({
+      config: {
+        ...config(),
+        radioPlaylistId: "radioPl123",
+        radioPlaylistName: "Kitchen Jukebox Radio",
+        radioSyncDelayMs: 0
+      },
+      tokenStore: memoryStore({
+        refresh_token: "refresh",
+        access_token: "access",
+        expires_at: Date.now() + 100000,
+        scope: "playlist-read-private user-modify-playback-state"
+      }),
+      fetchImpl
+    });
+
+    await expect(client.startSongRadio({ uri: "spotify:track:abc" })).rejects.toMatchObject({
+      status: 403
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 });
 
 function config() {

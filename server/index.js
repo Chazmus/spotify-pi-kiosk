@@ -46,6 +46,12 @@ app.get("/api/config", async (req, res, next) => {
         rateLimitMax: config.guest.rateLimitMax,
         rateLimitWindowMs: config.guest.rateLimitWindowMs
       },
+      radio: {
+        enabled: Boolean(
+          config.spotify.radioPlaylistId || config.spotify.radioPlaylistName
+        ),
+        authorized: await spotify.hasRadioScopes()
+      },
       envFile: path.join(process.cwd(), ".env")
     });
   } catch (error) {
@@ -287,6 +293,7 @@ app.put("/api/player/play", route(async (req) => spotify.play(req.body || {}), t
 app.put("/api/player/pause", route(async () => spotify.pause(), true));
 app.post("/api/player/next", route(async () => spotify.next(), true));
 app.post("/api/player/previous", route(async () => spotify.previous(), true));
+app.post("/api/player/radio", route(async (req) => spotify.startSongRadio(req.body || {}), true));
 app.post("/api/player/seek", route(async (req) => spotify.seek(safeInt(req.body.positionMs)), true));
 app.post("/api/player/shuffle", route(async (req) => spotify.shuffle(req.body.state), true));
 app.post("/api/player/repeat", route(async (req) => spotify.repeat(req.body.state), true));

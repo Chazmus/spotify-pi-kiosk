@@ -22,6 +22,10 @@ export const config = {
       process.env.SPOTIFY_DEVICE_CACHE_PATH || "./data/device-cache.json",
     playlistRecencyPath:
       process.env.PLAYLIST_RECENCY_PATH || "./data/playlist-recency.json",
+    radioPlaylistId: (process.env.SPOTIFY_RADIO_PLAYLIST_ID || "").trim(),
+    radioPlaylistName: (
+      process.env.SPOTIFY_RADIO_PLAYLIST_NAME || "Kitchen Jukebox Radio"
+    ).trim(),
     connectTokenPath:
       process.env.SPOTIFY_CONNECT_TOKEN_PATH ||
       process.env.RASPOTIFY_TOKEN_ENV_PATH ||
@@ -56,6 +60,8 @@ export const spotifyScopes = [
   "user-modify-playback-state",
   "playlist-read-private",
   "playlist-read-collaborative",
+  "playlist-modify-public",
+  "playlist-modify-private",
   "user-library-read",
   "user-library-modify",
   "user-read-recently-played",

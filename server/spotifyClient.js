@@ -50,6 +50,8 @@ export class SpotifyClient {
     this.trackSavedCache = new Map();
     this.playlistRecency = new PlaylistRecencyStore(config.playlistRecencyPath || "");
     this.playlistsCache = { items: null, fetchedAt: 0 };
+    this.radioPlaylistId = config.radioPlaylistId || "";
+    this.radioSeed = null;
   }
 
   get configured() {
@@ -277,6 +279,20 @@ export class SpotifyClient {
 
   async withContextLabel(state) {
     if (!state?.context?.uri) return state;
+    const playlistId = extractPlaylistId(state.context.uri);
+    if (playlistId && this.radioPlaylistId && playlistId === this.radioPlaylistId) {
+      return {
+        ...state,
+        context_label: {
+          type: "song radio",
+          name:
+            this.radioSeed?.trackName ||
+            this.config.radioPlaylistName ||
+            "Song Radio"
+        }
+      };
+    }
+    this.radioSeed = null;
     const label = await this.resolveContextLabel(state.context);
     return label ? { ...state, context_label: label } : state;
   }
@@ -487,17 +503,114 @@ export class SpotifyClient {
     });
   }
 
+  isRadioPlaylist(playlistOrId) {
+    if (!playlistOrId) return false;
+    if (typeof playlistOrId === "string") {
+      return Boolean(this.radioPlaylistId && playlistOrId === this.radioPlaylistId);
+    }
+    if (this.radioPlaylistId && playlistOrId.id === this.radioPlaylistId) {
+      return true;
+    }
+    const targetName = String(this.config.radioPlaylistName || "").trim().toLowerCase();
+    const candidateName = String(playlistOrId.name || "").trim().toLowerCase();
+    return Boolean(targetName && candidateName && candidateName === targetName);
+  }
+
+  async resolveRadioPlaylistId() {
+    if (this.radioPlaylistId) return this.radioPlaylistId;
+    const playlists = await this.getAllPlaylists();
+    const match = playlists.find((playlist) => this.isRadioPlaylist(playlist));
+    if (match?.id) {
+      this.radioPlaylistId = match.id;
+      return match.id;
+    }
+    return null;
+  }
+
+  async hasRadioScopes() {
+    const tokens = await this.tokenStore.read();
+    const scopes = String(tokens?.scope || "")
+      .split(/\s+/)
+      .filter(Boolean);
+    return (
+      scopes.includes("playlist-modify-public") &&
+      scopes.includes("playlist-modify-private")
+    );
+  }
+
+  async startSongRadio({ uri, name, positionMs } = {}) {
+    if (!(await this.hasRadioScopes())) {
+      throw new SpotifyError(
+        "Song Radio needs playlist permission — re-authorize Spotify to enable it.",
+        { status: 403 }
+      );
+    }
+
+    const currentState = await this.getState().catch(() => null);
+    const trackUri = String(uri || currentState?.item?.uri || "").trim();
+    const match = /^spotify:track:([A-Za-z0-9]+)$/.exec(trackUri);
+    if (!match) {
+      throw new SpotifyError("Only Spotify tracks can start Song Radio.", {
+        status: 400
+      });
+    }
+    const trackId = match[1];
+    const trackName = String(name || currentState?.item?.name || "Song Radio").trim();
+
+    const playlistId = await this.resolveRadioPlaylistId();
+    if (!playlistId) {
+      throw new SpotifyError(
+        `Radio playlist not found: ${this.config.radioPlaylistName || "Kitchen Jukebox Radio"}`,
+        { status: 404 }
+      );
+    }
+
+    await this.request(`/playlists/${encodeURIComponent(playlistId)}/items`, {
+      method: "PUT",
+      body: JSON.stringify({ uris: [trackUri] })
+    });
+
+    const syncDelayMs = this.config.radioSyncDelayMs ?? 250;
+    if (syncDelayMs > 0) {
+      await sleep(syncDelayMs);
+    }
+
+    if (currentState?.repeat_state && currentState.repeat_state !== "off") {
+      await this.repeat("off");
+    }
+
+    const resumeMs = Number.isFinite(positionMs)
+      ? Math.max(0, Math.round(positionMs))
+      : currentState?.item?.uri === trackUri && Number.isFinite(currentState?.progress_ms)
+        ? Math.min(
+            currentState.progress_ms + 700,
+            Math.max(0, (currentState.item.duration_ms || 0) - 2000)
+          )
+        : 0;
+
+    await this.play({
+      contextUri: `spotify:playlist:${playlistId}`,
+      positionMs: resumeMs
+    });
+
+    this.radioSeed = { trackId, trackName, startedAt: Date.now() };
+    this.contextLabelCache.delete(`spotify:playlist:${playlistId}`);
+    return { ok: true, seedTrack: trackName, playlistId };
+  }
+
   recordPlaylistUri(uri, playedAtMs = Date.now()) {
     const id = extractPlaylistId(uri);
-    if (!id) return;
+    if (!id || this.isRadioPlaylist(id)) return;
     this.playlistRecency.record(id, playedAtMs).catch(() => {});
   }
 
   async recordRecentContexts(recent) {
-    const entries = (recent?.items || []).map((row) => ({
-      id: extractPlaylistId(row?.context?.uri),
-      playedAtMs: Date.parse(row?.played_at || "")
-    }));
+    const entries = (recent?.items || [])
+      .map((row) => ({
+        id: extractPlaylistId(row?.context?.uri),
+        playedAtMs: Date.parse(row?.played_at || "")
+      }))
+      .filter((entry) => entry.id && !this.isRadioPlaylist(entry.id));
     if (!entries.length) return;
     try {
       await this.playlistRecency.recordMany(entries);
@@ -538,7 +651,8 @@ export class SpotifyClient {
     ]);
     await this.recordRecentContexts(recent);
     const recency = await this.playlistRecency.read();
-    const sorted = sortPlaylists(allPlaylists, recency);
+    const visiblePlaylists = allPlaylists.filter((playlist) => !this.isRadioPlaylist(playlist));
+    const sorted = sortPlaylists(visiblePlaylists, recency);
     return {
       playlists: { items: sorted.slice(0, 20), total: sorted.length },
       recent: recent ? { ...recent, items: (recent.items || []).slice(0, 12) } : recent,
@@ -559,7 +673,8 @@ export class SpotifyClient {
         // Proceed with current order if seeding fails.
       }
     }
-    const sorted = sortPlaylists(allPlaylists, recency);
+    const visiblePlaylists = allPlaylists.filter((playlist) => !this.isRadioPlaylist(playlist));
+    const sorted = sortPlaylists(visiblePlaylists, recency);
     return { items: sorted, total: sorted.length };
   }
 

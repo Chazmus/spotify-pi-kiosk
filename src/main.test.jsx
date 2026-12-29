@@ -64,6 +64,16 @@ describe("App smoke test", () => {
     expect(await screen.findByRole("button", { name: "Queued Wave" })).toBeInTheDocument();
     expect(screen.getByText("Queued Wave")).toBeInTheDocument();
   });
+
+  it("starts Song Radio from the Now Playing screen", async () => {
+    window.history.replaceState({}, "", "/?demo=now");
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Song Radio" }));
+
+    expect(await screen.findByText(/Playing from song radio/i)).toBeInTheDocument();
+    expect(screen.getByText("Song Radio · My Way Of Life")).toBeInTheDocument();
+  });
 });
 
 describe("GuestApp smoke test", () => {

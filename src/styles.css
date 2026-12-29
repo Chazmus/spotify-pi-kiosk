@@ -1324,6 +1324,11 @@ input[type="range"]::-webkit-slider-runnable-track {
 .smallGlyph { color: rgba(255,255,255,0.42) !important; }
 .smallGlyph:hover { color: rgba(255,255,255,0.82) !important; }
 .smallGlyph.active { color: #1ed760 !important; }
+.smallGlyph:disabled { opacity: 0.25; cursor: default; }
+.smallGlyph.radioGlyph.is-radio-active {
+  color: rgba(255, 255, 255, 0.96) !important;
+  background: rgba(255, 255, 255, 0.12);
+}
 
 .centerPlay {
   width: 54px !important;

@@ -18,6 +18,7 @@ import {
   Play,
   Plus,
   QrCode,
+  Radio,
   Repeat,
   Repeat1,
   Search,
@@ -72,6 +73,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [guestQrOpen, setGuestQrOpen] = useState(false);
   const [queueRefreshTick, setQueueRefreshTick] = useState(0);
+  const [radioLoading, setRadioLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const { error, showError, clearError } = useErrorToast();
   const { notice: guestNotice, showNotice: showGuestNotice, clearNotice: clearGuestNotice } = useGuestNotice();
@@ -79,6 +81,7 @@ export function App() {
   const [now, setNow] = useState(Date.now());
   const playerRefreshId = useRef(0);
   const refreshTimersRef = useRef([]);
+  const radioQueueTimerRef = useRef(null);
   const lastPlaybackAtRef = useRef(0);
   const lastHomeLoadRef = useRef(0);
   const wasPlayingRef = useRef(false);
@@ -162,6 +165,10 @@ export function App() {
           url: "http://192.168.0.174:4928/guest",
           rateLimitMax: 3,
           rateLimitWindowMs: 600000
+        },
+        radio: {
+          enabled: true,
+          authorized: true
         }
       });
       setHome(demoHome());
@@ -513,6 +520,52 @@ export function App() {
     }
   }, [clearError, interact, isDemo, player, schedulePlayerRefresh, showError]);
 
+  useEffect(() => () => clearTimeout(radioQueueTimerRef.current), []);
+
+  const startSongRadio = useCallback(async () => {
+    if (!item?.uri?.startsWith("spotify:track:") || radioLoading) return;
+    interact();
+    if (isDemo) {
+      setPlayer((current) =>
+        current
+          ? {
+              ...current,
+              context_label: { type: "song radio", name: item.name }
+            }
+          : current
+      );
+      showGuestNotice(`Song Radio · ${item.name}`);
+      return;
+    }
+    setRadioLoading(true);
+    try {
+      await api("/api/player/radio", {
+        method: "POST",
+        body: JSON.stringify({ uri: item.uri, name: item.name })
+      });
+      clearError();
+      setPlayer((current) =>
+        current
+          ? {
+              ...current,
+              context_label: { type: "song radio", name: item.name }
+            }
+          : current
+      );
+      showGuestNotice(`Song Radio · ${item.name}`);
+      schedulePlayerRefresh([600, 1800, 3500]);
+      setQueueRefreshTick((tick) => tick + 1);
+      clearTimeout(radioQueueTimerRef.current);
+      radioQueueTimerRef.current = setTimeout(() => {
+        setQueueRefreshTick((tick) => tick + 1);
+      }, 1800);
+    } catch (apiError) {
+      showError(apiError.message);
+    } finally {
+      setRadioLoading(false);
+    }
+  }, [clearError, interact, isDemo, item?.name, item?.uri, radioLoading, schedulePlayerRefresh, showError, showGuestNotice]);
+
   const queueTrack = useCallback(async (track) => {
     if (!track?.uri) return false;
     interact();
@@ -660,7 +713,10 @@ export function App() {
               guestEnabled={guestEnabled}
               guestQrOpen={guestQrOpen}
               queueRefreshTick={queueRefreshTick}
+              radioEnabled={Boolean(config?.radio?.enabled)}
+              radioLoading={radioLoading}
               onOpenGuestQr={openGuestQr}
+              onStartRadio={startSongRadio}
               onCommand={command}
               onPlayTrack={playTrack}
               onToggleSaved={toggleSaved}
@@ -1147,7 +1203,10 @@ function NowPlaying({
   guestEnabled,
   guestQrOpen,
   queueRefreshTick,
+  radioEnabled,
+  radioLoading,
   onOpenGuestQr,
+  onStartRadio,
   onCommand,
   onPlayTrack,
   onToggleSaved,
@@ -1157,6 +1216,8 @@ function NowPlaying({
   const repeat = player?.repeat_state || "off";
   const saved = Boolean(item?.saved);
   const canSave = item?.type !== "episode" && Boolean(item?.id);
+  const canRadio = radioEnabled && Boolean(item?.uri?.startsWith("spotify:track:"));
+  const isRadioActive = player?.context_label?.type === "song radio";
   const contextLabel = contextName(player, item);
   const remoteVolume = player?.device?.volume_percent ?? 50;
   const [volumeValue, setVolumeValue] = useState(remoteVolume);
@@ -1447,6 +1508,18 @@ function NowPlaying({
           >
             {repeat === "track" ? <Repeat1 size={16} /> : <Repeat size={16} />}
           </button>
+          {radioEnabled ? (
+            <button
+              type="button"
+              className={`smallGlyph radioGlyph ${isRadioActive ? "is-radio-active" : ""}`}
+              onClick={onStartRadio}
+              disabled={!canRadio || radioLoading}
+              title="Song Radio"
+              aria-label="Song Radio"
+            >
+              {radioLoading ? <Loader2 size={16} className="guestSpin" /> : <Radio size={16} />}
+            </button>
+          ) : null}
         </div>
       </div>
     </section>
