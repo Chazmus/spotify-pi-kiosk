@@ -46,7 +46,7 @@ describe("App smoke test", () => {
       "src",
       "/api/guest/qr.svg"
     );
-    expect(screen.getByText("http://192.168.0.174:4928/guest")).toBeInTheDocument();
+    expect(screen.getByText("http://192.168.1.50:4928/guest")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: "Add to Queue" })).not.toBeInTheDocument();

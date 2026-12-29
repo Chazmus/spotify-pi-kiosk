@@ -7,7 +7,6 @@ import {
   readableContextType
 } from "./contextLabel.js";
 import { formatDeviceList, pickDevice } from "./deviceMatch.js";
-import { syncConnectAccessToken } from "./connectTokenSync.js";
 import {
   PlaylistRecencyStore,
   extractPlaylistId,
@@ -71,7 +70,6 @@ export class SpotifyClient {
     });
     const tokens = await this.tokenRequest(body);
     await this.tokenStore.write(this.normalizeTokens(tokens));
-    await this.syncConnectToken();
     return tokens;
   }
 
@@ -163,7 +161,7 @@ export class SpotifyClient {
     let deviceId = await this.resolveDeviceId();
     let state = await this.requestPlayerState(deviceId);
     if (state === null) {
-      const device = await this.getTargetDevice({ allowWake: false });
+      const device = await this.getTargetDevice();
       const nextId = device?.id || null;
       if (nextId && nextId !== deviceId) {
         deviceId = nextId;
@@ -189,16 +187,12 @@ export class SpotifyClient {
   async resolveDeviceId() {
     const cached = await this.readDeviceCache();
     if (cached?.id) return cached.id;
-    const device = await this.getTargetDevice({ allowWake: false });
+    const device = await this.getTargetDevice();
     return device?.id || null;
   }
 
   async playerRequest(path, options = {}) {
-    let deviceId = await this.resolveDeviceId();
-    if (!deviceId) {
-      const device = await this.getTargetDevice({ allowWake: true });
-      deviceId = device?.id || null;
-    }
+    const deviceId = await this.resolveDeviceId();
     if (!deviceId) {
       throw new SpotifyError(
         `Spotify device not found: ${this.config.deviceName}`
@@ -333,7 +327,7 @@ export class SpotifyClient {
     return this.request("/me/player/devices");
   }
 
-  async getTargetDevice({ allowWake = true } = {}) {
+  async getTargetDevice() {
     for (let attempt = 0; attempt < DEVICE_LOOKUP_ATTEMPTS; attempt += 1) {
       const data = await this.getDevices();
       const device = pickDevice(data?.devices, this.config.deviceName);
@@ -361,13 +355,6 @@ export class SpotifyClient {
       return cached;
     }
 
-    if (allowWake) {
-      const woke = await this.syncConnectToken();
-      if (woke) {
-        return this.getTargetDevice({ allowWake: false });
-      }
-    }
-
     return null;
   }
 
@@ -391,7 +378,7 @@ export class SpotifyClient {
       if (!(error instanceof SpotifyError) || error.status !== 404) {
         throw error;
       }
-      device = await this.getTargetDevice({ allowWake: true });
+      device = await this.getTargetDevice();
       if (!device?.id) throw error;
       await this.request("/me/player", {
         method: "PUT",
@@ -399,15 +386,6 @@ export class SpotifyClient {
       });
       await this.saveDeviceCache(device);
       return device;
-    }
-  }
-
-  async syncConnectToken() {
-    try {
-      const token = await this.accessToken();
-      return syncConnectAccessToken(token, this.config.connectTokenPath);
-    } catch (_error) {
-      return false;
     }
   }
 

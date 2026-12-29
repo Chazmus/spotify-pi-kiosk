@@ -5,6 +5,7 @@ data
 node_modules
 dist
 images
-deploy
 coverage
 *.log
+docker-compose.override.*
+compose.override.*

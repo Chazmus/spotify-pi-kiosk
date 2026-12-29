@@ -16,3 +16,7 @@ coverage/
 *.swp
 *~
 Thumbs.db
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml

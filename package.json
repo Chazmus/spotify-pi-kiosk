@@ -1,12 +1,8 @@
 {
-  "name": "spotify-pi-kiosk",
+  "name": "kitchen-jukebox",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/MostOriginalIGN/spotify-pi-kiosk.git"
-  },
   "type": "module",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",

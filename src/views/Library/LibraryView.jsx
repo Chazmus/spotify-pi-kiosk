@@ -11,7 +11,7 @@ export function LibraryView({ sections, searchActive, authenticated, onPlay, onD
           <EmptyState
             variant="hero"
             icon={<Disc3 size={44} />}
-            eyebrow="Spotify Kiosk"
+            eyebrow="Kitchen Jukebox"
             title="Ready to play"
             description="Log in, search, or connect from Spotify."
           />

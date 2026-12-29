@@ -429,8 +429,7 @@ function config() {
     clientSecret: "secret",
     redirectUri: "http://127.0.0.1/callback",
     deviceName: "raspotify (lofthub)",
-    deviceCachePath: "",
-    connectTokenPath: ""
+    deviceCachePath: ""
   };
 }
 

@@ -25,11 +25,7 @@ export const config = {
     radioPlaylistId: (process.env.SPOTIFY_RADIO_PLAYLIST_ID || "").trim(),
     radioPlaylistName: (
       process.env.SPOTIFY_RADIO_PLAYLIST_NAME || "Kitchen Jukebox Radio"
-    ).trim(),
-    connectTokenPath:
-      process.env.SPOTIFY_CONNECT_TOKEN_PATH ||
-      process.env.RASPOTIFY_TOKEN_ENV_PATH ||
-      ""
+    ).trim()
   },
   tokenStorePath: process.env.TOKEN_STORE_PATH || "./data/tokens.json",
   deviceHint: {

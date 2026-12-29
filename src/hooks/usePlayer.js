@@ -111,7 +111,6 @@ export function usePlayer({
     };
 
     source.addEventListener("connect-device", refreshFromLocalPlayer);
-    source.addEventListener("raspotify", refreshFromLocalPlayer);
     source.addEventListener("player-state", (event) => {
       try {
         const state = JSON.parse(event.data)?.payload ?? null;

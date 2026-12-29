@@ -288,7 +288,6 @@ app.post("/api/guest/queue", async (req, res, next) => {
   }
 });
 app.put("/api/player/transfer-to-device", route(async () => spotify.transferToDevice()));
-app.put("/api/player/transfer-to-pi", route(async () => spotify.transferToDevice()));
 app.put("/api/player/play", route(async (req) => spotify.play(req.body || {}), true));
 app.put("/api/player/pause", route(async () => spotify.pause(), true));
 app.post("/api/player/next", route(async () => spotify.next(), true));
@@ -320,7 +319,6 @@ async function handleConnectDeviceEvent(req, res, next) {
       console.log(`connect-device event: ${body.PLAYER_EVENT}`);
     }
     events.emit("connect-device", body);
-    events.emit("raspotify", body);
     if (shouldSyncPlayerState(body.PLAYER_EVENT)) {
       try {
         const state = guestQueue.enrichState(await spotify.getState());
@@ -336,7 +334,6 @@ async function handleConnectDeviceEvent(req, res, next) {
 }
 
 app.post("/api/connect-device/event", handleConnectDeviceEvent);
-app.post("/api/raspotify/event", handleConnectDeviceEvent);
 
 function shouldSyncPlayerState(event) {
   return (
@@ -383,11 +380,7 @@ function isLocalRequest(req) {
 }
 
 app.listen(config.port, config.host, () => {
-  console.log(`Spotify kiosk listening on http://${config.host}:${config.port}`);
-  spotify.isAuthenticated().then((authenticated) => {
-    if (authenticated) return spotify.syncConnectToken();
-    return false;
-  }).catch(() => {});
+  console.log(`Kitchen Jukebox listening on http://${config.host}:${config.port}`);
 });
 
 function route(handler, emitPlayer = false) {

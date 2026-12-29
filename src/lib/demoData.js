@@ -4,11 +4,11 @@ export function demoConfig() {
   return {
     configured: true,
     authenticated: true,
-    deviceName: "Demo Pi",
+    deviceName: "Kitchen Jukebox",
     deviceHint: { enabled: true, intervalMs: 300000 },
     guest: {
       enabled: true,
-      url: "http://192.168.0.174:4928/guest",
+      url: "http://192.168.1.50:4928/guest",
       rateLimitMax: 3,
       rateLimitWindowMs: 600000
     },
@@ -75,7 +75,7 @@ export function demoPlayer() {
     repeat_state: "off",
     context: { type: "playlist", uri: "spotify:playlist:demo-jazz" },
     context_label: { type: "playlist", name: "Late Night Jazz" },
-    device: { name: "Demo Pi", volume_percent: 68 },
+    device: { name: "Kitchen Jukebox", volume_percent: 68 },
     item: {
       ...demoTrack("demo-way", "My Way Of Life", "Frank Sinatra", "Cycles", "1968", ["#051b24", "#b4834f", "#22192a"]),
       saved: false,
@@ -88,7 +88,7 @@ export function demoPlayer() {
 }
 
 export function demoHome() {
-  const owner = "MostOriginalIGN";
+  const owner = "Kitchen Jukebox";
   const playlists = [
     demoPlaylist("playlist-chill", "Chill Vibes", owner, ["#2a3d5c", "#6b8cae", "#d4e4f0"]),
     demoPlaylist("playlist-late-night", "Late Night Jazz", owner, ["#1a1a2e", "#16213e", "#0f3460"]),
